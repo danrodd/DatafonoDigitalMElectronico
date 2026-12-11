@@ -6,10 +6,11 @@ A phone app that replaces the card-reader unit of **Monopoly Ultimate Banking**.
 
 ## Docs
 
-| Doc                                  | What it covers                                     |
-| ------------------------------------ | -------------------------------------------------- |
-| [PRD](docs/PRD.md)                   | Scope, requirements, phases, data model            |
-| [How it works](docs/how-it-works.md) | Card bar-code format, reader pipeline, game engine |
+| Doc                                  | What it covers                                                       |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| [PRD](docs/PRD.md)                   | Scope, requirements, phases, data model                              |
+| [How it works](docs/how-it-works.md) | Card bar-code format, reader pipeline, game engine                   |
+| [Manual de juego](docs/manual.es.md) | Player guide in Spanish: setup, buying, rent, events, auctions, debt |
 
 ## Stack
 
