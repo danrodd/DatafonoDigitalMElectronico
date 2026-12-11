@@ -2,13 +2,13 @@
 
 A phone app that replaces the card-reader unit of **Monopoly Ultimate Banking (Hasbro B6677)**. It reads the physical cards with the camera, runs all the banking rules, and keeps a local history of games and players.
 
-| | |
-|---|---|
-| Status | Draft v1 — 2026-12-11 |
-| Owner | danrodd |
-| Behavior prototype | Local single-file prototype (not part of this repo), validated in a real game |
-| How it works | [how-it-works.md](how-it-works.md) |
-| Target | PWA first (Svelte + TS), Android APK later (Capacitor), dedicated device later (cheap Android in a 3D-printed shell) |
+|                    |                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Status             | Draft v1 — 2026-12-11                                                                                                |
+| Owner              | danrodd                                                                                                              |
+| Behavior prototype | Local single-file prototype (not part of this repo), validated in a real game                                        |
+| How it works       | [how-it-works.md](how-it-works.md)                                                                                   |
+| Target             | PWA first (Svelte + TS), Android APK later (Capacitor), dedicated device later (cheap Android in a 3D-printed shell) |
 
 ---
 
@@ -26,13 +26,13 @@ A phone app that replaces the card-reader unit of **Monopoly Ultimate Banking (H
 
 ### Goals
 
-| # | Goal | Measured by |
-|---|------|-------------|
-| G1 | Zero functional loss versus the prototype | Parity checklist (§10) fully green |
-| G2 | Reads worn original cards reliably | ≥ 95 % of fixture photos decode correctly, 0 wrong decodes |
-| G3 | Maintainable, testable codebase | Domain + decoder covered by unit tests, Strict TDD |
-| G4 | Our own game history on the device | Every finished game stored with players, tokens, result |
-| G5 | Ready to become a dedicated terminal | Portrait phone layout, works offline, Capacitor-ready |
+| #   | Goal                                      | Measured by                                                |
+| --- | ----------------------------------------- | ---------------------------------------------------------- |
+| G1  | Zero functional loss versus the prototype | Parity checklist (§10) fully green                         |
+| G2  | Reads worn original cards reliably        | ≥ 95 % of fixture photos decode correctly, 0 wrong decodes |
+| G3  | Maintainable, testable codebase           | Domain + decoder covered by unit tests, Strict TDD         |
+| G4  | Our own game history on the device        | Every finished game stored with players, tokens, result    |
+| G5  | Ready to become a dedicated terminal      | Portrait phone layout, works offline, Capacitor-ready      |
 
 ### Non-goals (for now)
 
@@ -53,15 +53,15 @@ A phone app that replaces the card-reader unit of **Monopoly Ultimate Banking (H
 
 ## 3. Architecture and stack
 
-| Topic | Decision | Why |
-|---|---|---|
-| UI | **Svelte 5 + Vite + TypeScript** (no SvelteKit) | Single screen, no routing or server needed |
-| Structure | Hexagonal / screaming architecture | Domain and decoder testable without a browser |
-| Tests | **Vitest**, Strict TDD | Domain rules and decoder are pure functions |
-| Local data | **IndexedDB via Dexie** behind a repository port | Offline, free, no login; swappable later |
-| Offline | Service worker (vite-plugin-pwa or hand-written) | Full game without network |
-| APK (phase 2) | **Capacitor** | Bundles the web build; keep-awake, haptics; handles WebView camera permission |
-| Hosting (phase 1) | Netlify (static, HTTPS) | Camera requires HTTPS |
+| Topic             | Decision                                         | Why                                                                           |
+| ----------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| UI                | **Svelte 5 + Vite + TypeScript** (no SvelteKit)  | Single screen, no routing or server needed                                    |
+| Structure         | Hexagonal / screaming architecture               | Domain and decoder testable without a browser                                 |
+| Tests             | **Vitest**, Strict TDD                           | Domain rules and decoder are pure functions                                   |
+| Local data        | **IndexedDB via Dexie** behind a repository port | Offline, free, no login; swappable later                                      |
+| Offline           | Service worker (vite-plugin-pwa or hand-written) | Full game without network                                                     |
+| APK (phase 2)     | **Capacitor**                                    | Bundles the web build; keep-awake, haptics; handles WebView camera permission |
+| Hosting (phase 1) | Netlify (static, HTTPS)                          | Camera requires HTTPS                                                         |
 
 ### Folder layout
 
@@ -99,11 +99,11 @@ Everything in this section exists today in the prototype and must be preserved.
 
 ### 4.3 Game phases
 
-| Phase | Behavior |
-|---|---|
+| Phase   | Behavior                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `setup` | Scanning a Bank card toggles that player in/out. Needs ≥ 2 players. "Empezar" gives each joined player **M1,500**. |
-| `play` | Normal game. |
-| `over` | Ranking screen. "Nueva partida" restarts with the **same players already joined**. |
+| `play`  | Normal game.                                                                                                       |
+| `over`  | Ranking screen. "Nueva partida" restarts with the **same players already joined**.                                 |
 
 A separate "Nueva partida" in settings resets everything, behind a confirmation.
 
@@ -114,24 +114,24 @@ A separate "Nueva partida" in settings resets everything, behind a confirmation.
 
 ### 4.5 Properties, rent levels, buying
 
-| Rule | Detail |
-|---|---|
-| Level | Unowned = 0. Owned = 1..5, always clamped to [1, 5]. |
-| Rent | `rents[level-1]` from the deed table (Appendix B). |
-| Show unowned property | Shows price. Next Bank card **buys** it at list price (level 1), or the Auction key starts an auction. |
-| Buy blocked | Buyer in Jail → refused. Balance < price → refused. Both show a toast and the error sound. |
-| Owner shows own property + own Bank card | Rent level **+1** ("ALQUILER SUBIDO"). |
-| Other player lands | Pays rent to owner, **then** the property level goes **+1**. |
-| Owner in Jail | No rent is paid and the level does not rise ("SIN ALQUILER"). |
-| Colour set bonus | Checked **on purchase**. When every property in the group is owned and the group has not had its bonus yet in this game: all members **+2** levels if one owner holds the whole group, **+1** if split between owners. Once per group per game. |
+| Rule                                     | Detail                                                                                                                                                                                                                                          |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Level                                    | Unowned = 0. Owned = 1..5, always clamped to [1, 5].                                                                                                                                                                                            |
+| Rent                                     | `rents[level-1]` from the deed table (Appendix B).                                                                                                                                                                                              |
+| Show unowned property                    | Shows price. Next Bank card **buys** it at list price (level 1), or the Auction key starts an auction.                                                                                                                                          |
+| Buy blocked                              | Buyer in Jail → refused. Balance < price → refused. Both show a toast and the error sound.                                                                                                                                                      |
+| Owner shows own property + own Bank card | Rent level **+1** ("ALQUILER SUBIDO").                                                                                                                                                                                                          |
+| Other player lands                       | Pays rent to owner, **then** the property level goes **+1**.                                                                                                                                                                                    |
+| Owner in Jail                            | No rent is paid and the level does not rise ("SIN ALQUILER").                                                                                                                                                                                   |
+| Colour set bonus                         | Checked **on purchase**. When every property in the group is owned and the group has not had its bonus yet in this game: all members **+2** levels if one owner holds the whole group, **+1** if split between owners. Once per group per game. |
 
 ### 4.6 Corner actions (keys / board corners)
 
-| Action | Flow | Amount |
-|---|---|---|
-| **Salida (GO)** | Key → Bank card | +M200 |
-| **Cárcel (Jail) exit** | Key → Bank card of a jailed player; pays through the payment queue (can create debt) | −M100 |
-| **Ubicación (Location)** | Key → Bank card (needs balance ≥ 100, otherwise refused) → move token → show the deed of the destination square → buy it / auction it if free, raise level with own Bank card if owned by that player, nothing if owned by another | −M100 |
+| Action                   | Flow                                                                                                                                                                                                                               | Amount |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **Salida (GO)**          | Key → Bank card                                                                                                                                                                                                                    | +M200  |
+| **Cárcel (Jail) exit**   | Key → Bank card of a jailed player; pays through the payment queue (can create debt)                                                                                                                                               | −M100  |
+| **Ubicación (Location)** | Key → Bank card (needs balance ≥ 100, otherwise refused) → move token → show the deed of the destination square → buy it / auction it if free, raise level with own Bank card if owned by that player, nothing if owned by another | −M100  |
 
 ### 4.7 Jail controls (scoreboard tile)
 
@@ -151,20 +151,20 @@ A separate "Nueva partida" in settings resets everything, behind a confirmation.
 
 Scanning an Event: blocked while a debt is open; clears the undo snapshot; announces the card; then behaves by type (full list in Appendix C):
 
-| Type | What it asks | Effect |
-|---|---|---|
-| `both` | Two different Bank cards | Each gets **+M200** (same card twice is refused) |
-| `move` | Move to any property, show its deed | Same as Location flow but no fee; any player's Bank card |
-| `swap` | Own deed, then another player's deed | Owners swapped; houses stay on the board squares |
-| `groupUp` / `groupDown` | An owned deed | Every owned property in that colour group ±1 |
-| `sideUp` / `sideDown` | Any deed | Every owned property on that board side ±1 |
-| `partyUp` | An owned deed | That property +1, its owned board neighbours (index ±1, wrapping) −1 |
-| `max` | An owned deed | Level set to 5 |
-| `min` | Any deed | If owned, level set to 1; otherwise nothing changes |
-| `perProp` | A Bank card | Pays **M50 × properties owned** to the Bank (through the queue) |
-| `jail` | Another player's Bank card | That player goes to Jail, does not pass GO |
-| `marathon` | Nothing | The next **2 rent payments** are charged at level 1 |
-| `none` | Nothing | Informational (everyone to Free Parking), "Listo" |
+| Type                    | What it asks                         | Effect                                                               |
+| ----------------------- | ------------------------------------ | -------------------------------------------------------------------- |
+| `both`                  | Two different Bank cards             | Each gets **+M200** (same card twice is refused)                     |
+| `move`                  | Move to any property, show its deed  | Same as Location flow but no fee; any player's Bank card             |
+| `swap`                  | Own deed, then another player's deed | Owners swapped; houses stay on the board squares                     |
+| `groupUp` / `groupDown` | An owned deed                        | Every owned property in that colour group ±1                         |
+| `sideUp` / `sideDown`   | Any deed                             | Every owned property on that board side ±1                           |
+| `partyUp`               | An owned deed                        | That property +1, its owned board neighbours (index ±1, wrapping) −1 |
+| `max`                   | An owned deed                        | Level set to 5                                                       |
+| `min`                   | Any deed                             | If owned, level set to 1; otherwise nothing changes                  |
+| `perProp`               | A Bank card                          | Pays **M50 × properties owned** to the Bank (through the queue)      |
+| `jail`                  | Another player's Bank card           | That player goes to Jail, does not pass GO                           |
+| `marathon`              | Nothing                              | The next **2 rent payments** are charged at level 1                  |
+| `none`                  | Nothing                              | Informational (everyone to Free Parking), "Listo"                    |
 
 - Wrong card type shows a toast explaining which card is needed.
 - **Event code correction:** if the screen shows the wrong event, the user picks the right one from a list; the two codes swap and the fix is **persisted** (`codefix`).
@@ -219,20 +219,20 @@ Scanning an Event: blocked while a debt is open; clears the undo snapshot; annou
 
 ### 4.16 Camera
 
-| Feature | Behavior |
-|---|---|
-| Start/stop | Tap reader or camera button; state remembered, auto-starts on next load |
-| Request | Back camera by default, ideal 1280×720, no audio |
-| Reading area | Fixed region of the full frame: x 8 %, y 12 %, w 84 %, h 76 %, downscaled to ≤ 560 px wide |
-| Frame | Grayscale `(77R+150G+29B)>>8` plus per-pixel saturation `max−min` |
-| Loop | ~90 ms between frames, one loop at a time (generation counter) |
-| Fire rule | Same code in **2 consecutive frames** and different from the last fired code; reset after **4** frames without a code |
-| On read | Green flash, **40 ms vibration**, "✓ {card name}" |
-| Flip | Front/back camera, choice persisted |
-| Torch | Shown only if the track supports it |
-| Wake lock | Screen kept on while the camera runs |
-| Resume | Restarts the camera when the app returns to foreground |
-| No HTTPS / denied | Clear message pointing to manual cards |
+| Feature           | Behavior                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Start/stop        | Tap reader or camera button; state remembered, auto-starts on next load                                               |
+| Request           | Back camera by default, ideal 1280×720, no audio                                                                      |
+| Reading area      | Fixed region of the full frame: x 8 %, y 12 %, w 84 %, h 76 %, downscaled to ≤ 560 px wide                            |
+| Frame             | Grayscale `(77R+150G+29B)>>8` plus per-pixel saturation `max−min`                                                     |
+| Loop              | ~90 ms between frames, one loop at a time (generation counter)                                                        |
+| Fire rule         | Same code in **2 consecutive frames** and different from the last fired code; reset after **4** frames without a code |
+| On read           | Green flash, **40 ms vibration**, "✓ {card name}"                                                                     |
+| Flip              | Front/back camera, choice persisted                                                                                   |
+| Torch             | Shown only if the track supports it                                                                                   |
+| Wake lock         | Screen kept on while the camera runs                                                                                  |
+| Resume            | Restarts the camera when the app returns to foreground                                                                |
+| No HTTPS / denied | Clear message pointing to manual cards                                                                                |
 
 ### 4.17 Decoder (algorithm to preserve)
 
@@ -259,14 +259,14 @@ Scanning an Event: blocked while a debt is open; clears the undo snapshot; annou
 
 ### 5.1 Scanner hardening
 
-| # | Requirement |
-|---|---|
-| S1 | Decoder as a **pure function** `decode(frame) → code \| null` with the §4.17 algorithm. |
-| S2 | **Fixture tests** with real photos of our cards (clean, worn, tilted, upside down, glare, finger over strip). Zero wrong decodes is a hard gate. |
-| S3 | Run decoding in a **Web Worker** to keep the UI smooth. |
-| S4 | Camera tuning: continuous focus, exposure and zoom where supported. |
-| S5 | Better feedback: overlay guide shaped like the strip, "card detected" state, success flash and vibration. |
-| S6 | **Calibration mode:** scan all 49 cards in order and confirm each one; writes code fixes. Needed because the Spanish edition's event order is unverified. |
+| #   | Requirement                                                                                                                                               |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | Decoder as a **pure function** `decode(frame) → code \| null` with the §4.17 algorithm.                                                                   |
+| S2  | **Fixture tests** with real photos of our cards (clean, worn, tilted, upside down, glare, finger over strip). Zero wrong decodes is a hard gate.          |
+| S3  | Run decoding in a **Web Worker** to keep the UI smooth.                                                                                                   |
+| S4  | Camera tuning: continuous focus, exposure and zoom where supported.                                                                                       |
+| S5  | Better feedback: overlay guide shaped like the strip, "card detected" state, success flash and vibration.                                                 |
+| S6  | **Calibration mode:** scan all 49 cards in order and confirm each one; writes code fixes. Needed because the Spanish edition's event order is unverified. |
 
 ### 5.2 Players and history (admin section)
 
@@ -278,12 +278,12 @@ Scanning an Event: blocked while a debt is open; clears the undo snapshot; annou
 
 ### 5.3 Data model (IndexedDB)
 
-| Store | Fields |
-|---|---|
-| `people` | id, name, colour/avatar, createdAt, archived |
-| `games` | id, startedAt, endedAt, status (`in_progress` / `finished` / `abandoned`), settings snapshot (deeds, start money) |
-| `participations` | id, gameId, personId, token (B1–B4), finalCash, finalWealth, rank, bankrupt |
-| `movements` | id, gameId, seq, at, text, type, amount?, from?, to? |
+| Store            | Fields                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `people`         | id, name, colour/avatar, createdAt, archived                                                                      |
+| `games`          | id, startedAt, endedAt, status (`in_progress` / `finished` / `abandoned`), settings snapshot (deeds, start money) |
+| `participations` | id, gameId, personId, token (B1–B4), finalCash, finalWealth, rank, bankrupt                                       |
+| `movements`      | id, gameId, seq, at, text, type, amount?, from?, to?                                                              |
 
 - Access only through a `HistoryRepository` port; Dexie is one adapter.
 - Live game state keeps working as today; on game end it is written to history.
@@ -294,70 +294,70 @@ Scanning an Event: blocked while a debt is open; clears the undo snapshot; annou
 
 ### 5.5 Other improvements
 
-| # | Improvement |
-|---|---|
-| N1 | **Editable property names**, so they match our Spanish cards. |
-| N2 | **Multi-level undo** (stack) with the same confirmation rules. |
-| N3 | **Portrait phone layout first** (6–6.8"), the target device. Tablet landscape keeps working. |
-| N4 | Our own visual identity. |
+| #   | Improvement                                                                                  |
+| --- | -------------------------------------------------------------------------------------------- |
+| N1  | **Editable property names**, so they match our Spanish cards.                                |
+| N2  | **Multi-level undo** (stack) with the same confirmation rules.                               |
+| N3  | **Portrait phone layout first** (6–6.8"), the target device. Tablet landscape keeps working. |
+| N4  | Our own visual identity.                                                                     |
 
 ---
 
 ## 6. Non-functional requirements
 
-| Area | Requirement |
-|---|---|
-| Offline | Full game without network after the first load |
-| Performance | Scan to feedback < 300 ms on a budget Android phone |
-| Device | Android 10+, rear camera with **autofocus** |
+| Area          | Requirement                                                                         |
+| ------------- | ----------------------------------------------------------------------------------- |
+| Offline       | Full game without network after the first load                                      |
+| Performance   | Scan to feedback < 300 ms on a budget Android phone                                 |
+| Device        | Android 10+, rear camera with **autofocus**                                         |
 | Accessibility | Large touch targets, readable balances across the table, colour not the only signal |
-| Language | UI in Spanish; code, comments and docs in English |
-| Privacy | No data leaves the device |
+| Language      | UI in Spanish; code, comments and docs in English                                   |
+| Privacy       | No data leaves the device                                                           |
 
 ---
 
 ## 7. Phases
 
-| Phase | Scope | Done when |
-|---|---|---|
-| **1. Parity** | Svelte rebuild of §4 | Parity checklist green; real game played end to end |
-| **2. Scanner** | §5.1 | Fixture suite passes; calibration done with our cards |
-| **3. History** | §5.2–5.3 | Games and stats stored; backup round-trips |
-| **4. Polish** | §5.4–5.5 | Spanish voice, names, undo stack, own design |
-| **5. APK** | Capacitor | Installed on the terminal phone, camera works, screen stays on |
-| **6. Device** | 3D-printed shell for a cheap Android | Used in a real game |
+| Phase          | Scope                                | Done when                                                      |
+| -------------- | ------------------------------------ | -------------------------------------------------------------- |
+| **1. Parity**  | Svelte rebuild of §4                 | Parity checklist green; real game played end to end            |
+| **2. Scanner** | §5.1                                 | Fixture suite passes; calibration done with our cards          |
+| **3. History** | §5.2–5.3                             | Games and stats stored; backup round-trips                     |
+| **4. Polish**  | §5.4–5.5                             | Spanish voice, names, undo stack, own design                   |
+| **5. APK**     | Capacitor                            | Installed on the terminal phone, camera works, screen stays on |
+| **6. Device**  | 3D-printed shell for a cheap Android | Used in a real game                                            |
 
 ---
 
 ## 8. Risks and open questions
 
-| Risk / question | Mitigation |
-|---|---|
-| Event order and codes may differ in the Spanish edition | Calibration mode (S6) |
-| Prices or rents may differ from the prototype values | Compare with our deeds; editable table |
-| Wrong decode is worse than no decode | Keep every rejection rule; zero-false-read gate |
-| Cheap phones with fixed-focus cameras | Test the PWA on the phone before buying |
-| Android WebView camera permission in Capacitor | Spike early in phase 5 |
+| Risk / question                                         | Mitigation                                      |
+| ------------------------------------------------------- | ----------------------------------------------- |
+| Event order and codes may differ in the Spanish edition | Calibration mode (S6)                           |
+| Prices or rents may differ from the prototype values    | Compare with our deeds; editable table          |
+| Wrong decode is worse than no decode                    | Keep every rejection rule; zero-false-read gate |
+| Cheap phones with fixed-focus cameras                   | Test the PWA on the phone before buying         |
+| Android WebView camera permission in Capacitor          | Spike early in phase 5                          |
 
 ---
 
 ## 9. Constants
 
-| Constant | Value |
-|---|---|
-| Start money | M1,500 per player |
-| GO | +M200 |
-| Jail exit / Location fee | M100 |
-| Auction increments | +20 / +100 |
-| Auction countdown | 4 ticks × 1.5 s |
-| Max rent level | 5 |
-| Event `both` | +M200 each |
-| Event `perProp` | M50 per property |
-| Marathon | next 2 rents at level 1 |
-| Log size | 80 |
-| Receipt time | 5 s (6–7 s for bigger receipts) |
-| Balance screen | 6 s |
-| Toast | 2.6 s |
+| Constant                 | Value                           |
+| ------------------------ | ------------------------------- |
+| Start money              | M1,500 per player               |
+| GO                       | +M200                           |
+| Jail exit / Location fee | M100                            |
+| Auction increments       | +20 / +100                      |
+| Auction countdown        | 4 ticks × 1.5 s                 |
+| Max rent level           | 5                               |
+| Event `both`             | +M200 each                      |
+| Event `perProp`          | M50 per property                |
+| Marathon                 | next 2 rents at level 1         |
+| Log size                 | 80                              |
+| Receipt time             | 5 s (6–7 s for bigger receipts) |
+| Balance screen           | 6 s                             |
+| Toast                    | 2.6 s                           |
 
 ---
 
@@ -390,90 +390,90 @@ Scanning an Event: blocked while a debt is open; clears the undo snapshot; annou
 
 Format: 5 slots, left to right; `.` empty, `L`/`R` bar position; the middle character is the marker's side.
 
-| Card | Code | Card | Code | Card | Code |
-|---|---|---|---|---|---|
-| B1 | `..R.R` | P9 | `.RRLL` | E1 | `L.LLL` |
-| B2 | `..L.L` | P10 | `.LL..` | E2 | `L.RR.` |
-| B3 | `..RR.` | P11 | `.LR.R` | E3 | `L.RLR` |
-| B4 | `..LRR` | P12 | `.LL.L` | E4 | `RLLRL` |
-| P1 | `.RR..` | P13 | `.LRR.` | E5 | `LRR..` |
-| P2 | `.RL.R` | P14 | `.LLRR` | E6 | `LRLRL` |
-| P3 | `.RR.L` | P15 | `.LRRL` | E7 | `RLLLR` |
-| P4 | `.RLR.` | P16 | `.LLL.` | E8 | `RLR..` |
-| P5 | `.RRRR` | P17 | `.LRLR` | E9 | `LRL.R` |
-| P6 | `.RLRL` | P18 | `.LLLL` | E10 | `LRLR.` |
-| P7 | `.RRL.` | P19 | `R.R..` | E11 | `L.LL.` |
-| P8 | `.RLLR` | P20 | `R.L.R` | E12 | `LRR.L` |
-| | | P21 | `R.R.L` | E13 | `LRRRR` |
-| | | P22 | `R.LR.` | E14 | `L.L..` |
-| | | | | E15 | `L.L.L` |
-| | | | | E16 | `RLR.L` |
-| | | | | E17 | `RLRL.` |
-| | | | | E18 | `L.RRL` |
-| | | | | E19 | `RLLR.` |
-| | | | | E20 | `RLL.R` |
-| | | | | E21 | `L.LRR` |
-| | | | | E22 | `RLRRR` |
-| | | | | E23 | `RLRLL` |
+| Card | Code    | Card | Code    | Card | Code    |
+| ---- | ------- | ---- | ------- | ---- | ------- |
+| B1   | `..R.R` | P9   | `.RRLL` | E1   | `L.LLL` |
+| B2   | `..L.L` | P10  | `.LL..` | E2   | `L.RR.` |
+| B3   | `..RR.` | P11  | `.LR.R` | E3   | `L.RLR` |
+| B4   | `..LRR` | P12  | `.LL.L` | E4   | `RLLRL` |
+| P1   | `.RR..` | P13  | `.LRR.` | E5   | `LRR..` |
+| P2   | `.RL.R` | P14  | `.LLRR` | E6   | `LRLRL` |
+| P3   | `.RR.L` | P15  | `.LRRL` | E7   | `RLLLR` |
+| P4   | `.RLR.` | P16  | `.LLL.` | E8   | `RLR..` |
+| P5   | `.RRRR` | P17  | `.LRLR` | E9   | `LRL.R` |
+| P6   | `.RLRL` | P18  | `.LLLL` | E10  | `LRLR.` |
+| P7   | `.RRL.` | P19  | `R.R..` | E11  | `L.LL.` |
+| P8   | `.RLLR` | P20  | `R.L.R` | E12  | `LRR.L` |
+|      |         | P21  | `R.R.L` | E13  | `LRRRR` |
+|      |         | P22  | `R.LR.` | E14  | `L.L..` |
+|      |         |      |         | E15  | `L.L.L` |
+|      |         |      |         | E16  | `RLR.L` |
+|      |         |      |         | E17  | `RLRL.` |
+|      |         |      |         | E18  | `L.RRL` |
+|      |         |      |         | E19  | `RLLR.` |
+|      |         |      |         | E20  | `RLL.R` |
+|      |         |      |         | E21  | `L.LRR` |
+|      |         |      |         | E22  | `RLRRR` |
+|      |         |      |         | E23  | `RLRLL` |
 
 ## Appendix B — Deeds (prototype values)
 
 Board sides: P1–P5, P6–P11, P12–P17, P18–P22.
 
-| # | Name (placeholder) | Group | Price | L1 | L2 | L3 | L4 | L5 |
-|---|---|---|---|---|---|---|---|---|
-| 1 | TBD | brown | 60 | 70 | 130 | 220 | 370 | 750 |
-| 2 | TBD | brown | 60 | 70 | 130 | 220 | 370 | 750 |
-| 3 | Torre de Pisa | light blue | 100 | 80 | 140 | 240 | 410 | 800 |
-| 4 | Venecia | light blue | 100 | 80 | 140 | 240 | 410 | 800 |
-| 5 | Coliseo | light blue | 120 | 100 | 160 | 260 | 440 | 860 |
-| 6 | Arco del Triunfo | pink | 140 | 110 | 180 | 290 | 460 | 900 |
-| 7 | Campos Elíseos | pink | 140 | 110 | 180 | 290 | 460 | 900 |
-| 8 | Torre Eiffel | pink | 160 | 130 | 200 | 310 | 490 | 980 |
-| 9 | Fuentes danzantes | orange | 180 | 140 | 210 | 330 | 520 | 1000 |
-| 10 | Islas Palm | orange | 180 | 140 | 210 | 330 | 520 | 1000 |
-| 11 | Burj Khalifa | orange | 200 | 160 | 230 | 350 | 550 | 1100 |
-| 12 | Oktoberfest | red | 220 | 170 | 250 | 380 | 580 | 1160 |
-| 13 | Bundestag | red | 220 | 170 | 250 | 380 | 580 | 1160 |
-| 14 | Puerta de Brandeburgo | red | 240 | 190 | 270 | 400 | 610 | 1200 |
-| 15 | Universidad de Oxford | yellow | 260 | 200 | 280 | 420 | 640 | 1300 |
-| 16 | Estadio de Wembley | yellow | 260 | 200 | 280 | 420 | 640 | 1300 |
-| 17 | Big Ben | yellow | 280 | 220 | 300 | 440 | 670 | 1340 |
-| 18 | Shanghái | green | 300 | 230 | 320 | 460 | 700 | 1400 |
-| 19 | Gran Muralla China | green | 300 | 230 | 320 | 460 | 700 | 1400 |
-| 20 | Hong Kong | green | 320 | 250 | 340 | 480 | 730 | 1440 |
-| 21 | Hollywood | dark blue | 350 | 270 | 360 | 510 | 740 | 1500 |
-| 22 | Wall Street | dark blue | 400 | 300 | 400 | 560 | 810 | 1600 |
+| #   | Name (placeholder)    | Group      | Price | L1  | L2  | L3  | L4  | L5   |
+| --- | --------------------- | ---------- | ----- | --- | --- | --- | --- | ---- |
+| 1   | TBD                   | brown      | 60    | 70  | 130 | 220 | 370 | 750  |
+| 2   | TBD                   | brown      | 60    | 70  | 130 | 220 | 370 | 750  |
+| 3   | Torre de Pisa         | light blue | 100   | 80  | 140 | 240 | 410 | 800  |
+| 4   | Venecia               | light blue | 100   | 80  | 140 | 240 | 410 | 800  |
+| 5   | Coliseo               | light blue | 120   | 100 | 160 | 260 | 440 | 860  |
+| 6   | Arco del Triunfo      | pink       | 140   | 110 | 180 | 290 | 460 | 900  |
+| 7   | Campos Elíseos        | pink       | 140   | 110 | 180 | 290 | 460 | 900  |
+| 8   | Torre Eiffel          | pink       | 160   | 130 | 200 | 310 | 490 | 980  |
+| 9   | Fuentes danzantes     | orange     | 180   | 140 | 210 | 330 | 520 | 1000 |
+| 10  | Islas Palm            | orange     | 180   | 140 | 210 | 330 | 520 | 1000 |
+| 11  | Burj Khalifa          | orange     | 200   | 160 | 230 | 350 | 550 | 1100 |
+| 12  | Oktoberfest           | red        | 220   | 170 | 250 | 380 | 580 | 1160 |
+| 13  | Bundestag             | red        | 220   | 170 | 250 | 380 | 580 | 1160 |
+| 14  | Puerta de Brandeburgo | red        | 240   | 190 | 270 | 400 | 610 | 1200 |
+| 15  | Universidad de Oxford | yellow     | 260   | 200 | 280 | 420 | 640 | 1300 |
+| 16  | Estadio de Wembley    | yellow     | 260   | 200 | 280 | 420 | 640 | 1300 |
+| 17  | Big Ben               | yellow     | 280   | 220 | 300 | 440 | 670 | 1340 |
+| 18  | Shanghái              | green      | 300   | 230 | 320 | 460 | 700 | 1400 |
+| 19  | Gran Muralla China    | green      | 300   | 230 | 320 | 460 | 700 | 1400 |
+| 20  | Hong Kong             | green      | 320   | 250 | 340 | 480 | 730 | 1440 |
+| 21  | Hollywood             | dark blue  | 350   | 270 | 360 | 510 | 740 | 1500 |
+| 22  | Wall Street           | dark blue  | 400   | 300 | 400 | 560 | 810 | 1600 |
 
 > Verify names and values against our Spanish cards (open question §8).
 
 ## Appendix C — Events (prototype order)
 
-| # | Title (Spanish translation) | Type | Value |
-|---|---|---|---|
-| E1 | ¡Buenas acciones! | both | 200 |
-| E2 | ¡La ciudad crece! | move | |
-| E3 | Casa embrujada | swap | |
-| E4 | Ciudad segura | groupUp | |
-| E5 | Mariposas en el estómago | both | 200 |
-| E6 | Haz las maletas | groupUp | |
-| E7 | Fiesta en casa | partyUp | |
-| E8 | Premio gordo | max | |
-| E9 | Peaje | perProp | 50 |
-| E10 | Atasco | none | |
-| E11 | Dinero en el bolsillo | swap | |
-| E12 | Recupera lo tuyo | jail | |
-| E13 | Temporada de resfriados | groupDown | |
-| E14 | ¡¿Qué es ese olor?! | sideDown | |
-| E15 | Corre, amigo... corre | marathon | |
-| E16 | Edificio demolido | min | |
-| E17 | ¡Es un niño! | partyUp | |
-| E18 | Oferta de la semana | move | |
-| E19 | La venganza del perro | min | |
-| E20 | Huracán inesperado | min | |
-| E21 | Escándalos. Intrigas. Investigaciones | move | |
-| E22 | Una estrella en el barrio | groupUp | |
-| E23 | Paseo con brisa | sideUp | |
+| #   | Title (Spanish translation)           | Type      | Value |
+| --- | ------------------------------------- | --------- | ----- |
+| E1  | ¡Buenas acciones!                     | both      | 200   |
+| E2  | ¡La ciudad crece!                     | move      |       |
+| E3  | Casa embrujada                        | swap      |       |
+| E4  | Ciudad segura                         | groupUp   |       |
+| E5  | Mariposas en el estómago              | both      | 200   |
+| E6  | Haz las maletas                       | groupUp   |       |
+| E7  | Fiesta en casa                        | partyUp   |       |
+| E8  | Premio gordo                          | max       |       |
+| E9  | Peaje                                 | perProp   | 50    |
+| E10 | Atasco                                | none      |       |
+| E11 | Dinero en el bolsillo                 | swap      |       |
+| E12 | Recupera lo tuyo                      | jail      |       |
+| E13 | Temporada de resfriados               | groupDown |       |
+| E14 | ¡¿Qué es ese olor?!                   | sideDown  |       |
+| E15 | Corre, amigo... corre                 | marathon  |       |
+| E16 | Edificio demolido                     | min       |       |
+| E17 | ¡Es un niño!                          | partyUp   |       |
+| E18 | Oferta de la semana                   | move      |       |
+| E19 | La venganza del perro                 | min       |       |
+| E20 | Huracán inesperado                    | min       |       |
+| E21 | Escándalos. Intrigas. Investigaciones | move      |       |
+| E22 | Una estrella en el barrio             | groupUp   |       |
+| E23 | Paseo con brisa                       | sideUp    |       |
 
 ---
 
