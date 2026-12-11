@@ -164,3 +164,93 @@ describe('setDeed', () => {
     expect(store.setDeed(0, 0, MAX_DEED_VALUE + 1)).toBe(false)
   })
 })
+
+describe('hardware keys', () => {
+  it('starts the game with confirm once two players joined', async () => {
+    const store = await loadStore()
+    store.scan('B1')
+    store.scan('B2')
+    store.hard('ok')
+    expect(store.game.phase).toBe('play')
+  })
+
+  it('opens the actions menu on the first available option and closes it with cancel', async () => {
+    const store = await loadStore(playing(2))
+    store.hard('menu')
+    expect(store.menu).toBe(true)
+    expect(store.pick).toBe('go')
+    store.hard('cancel')
+    expect(store.menu).toBe(false)
+  })
+
+  it('runs the picked option with confirm and closes the menu', async () => {
+    const store = await loadStore(playing(2))
+    store.hard('menu')
+    store.pickMenu('location')
+    store.hard('ok')
+    expect(store.game.pending.kind).toBe('location')
+    expect(store.menu).toBe(false)
+  })
+
+  it('runs an option tapped twice', async () => {
+    const store = await loadStore(playing(2))
+    store.hard('menu')
+    store.pickMenu('location')
+    expect(store.menu).toBe(true)
+    store.pickMenu('location')
+    expect(store.game.pending.kind).toBe('location')
+    expect(store.menu).toBe(false)
+  })
+
+  it('refuses a blocked option without closing the menu', async () => {
+    const store = await loadStore(playing(2))
+    store.hard('menu')
+    store.pickMenu('jail')
+    store.hard('ok')
+    expect(store.toast).toBe(t('refusal.nobodyInJail'))
+    expect(store.menu).toBe(true)
+  })
+
+  it('asks before undoing from the menu and confirms with the confirm key', async () => {
+    const store = await loadStore(playing(2))
+    store.press('go')
+    store.scan('B1')
+    const before = store.game.players[0].cash
+    store.hard('menu')
+    store.pickMenu('undo')
+    store.hard('ok')
+    expect(store.confirmUndo).toBe(true)
+    store.hard('ok')
+    expect(store.confirmUndo).toBe(false)
+    expect(store.game.players[0].cash).toBeLessThan(before)
+  })
+
+  it('refuses a dimmed key with the error sound', async () => {
+    const store = await loadStore(playing(2))
+    store.hard('ok')
+    expect(store.toast).toBe(t('refusal.nothingPending'))
+    expect(play).toHaveBeenCalledWith('error')
+  })
+})
+
+describe('deltas', () => {
+  it('remembers the cash change of the last action for a while', async () => {
+    const store = await loadStore(playing(2))
+    store.press('go')
+    store.scan('B1')
+    expect(store.deltas[0]).toBeGreaterThan(0)
+    expect(store.deltas[1]).toBe(0)
+    vi.runAllTimers()
+    expect(store.deltas).toEqual([])
+  })
+})
+
+describe('lastProperty', () => {
+  it('remembers the last deed read after its prompt is gone', async () => {
+    const store = await loadStore(playing(2))
+    expect(store.lastProperty).toBeNull()
+    store.scan('P3')
+    store.press('exit')
+    expect(store.lastProperty).toBe(2)
+  })
+})

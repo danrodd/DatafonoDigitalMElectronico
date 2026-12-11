@@ -8,10 +8,10 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/bricolage-grotesque':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/fraunces':
+      '@fontsource-variable/manrope':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/oxanium':
         specifier: ^5.3.1
         version: 5.3.1
     devDependencies:
@@ -120,11 +120,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource-variable/bricolage-grotesque@5.3.1':
-    resolution: {integrity: sha512-fa9c5GsthD47je1Lx62e/n5/fFnVwnpi5pzVgWGeCwhuNuJF6Bcw8Uoocj+QdJwxeER1QyiOF4rMlc4kuEGVhQ==}
+  '@fontsource-variable/manrope@5.3.2':
+    resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
 
-  '@fontsource-variable/fraunces@5.3.1':
-    resolution: {integrity: sha512-/OitBdfr1lVvUPNyR/AYqc0qhzcA0woIXa+aaVj07oXBr9eTvKa7L9S9tpLTgW/9s6Ye6sZ9f+wSlmLGhGZO3g==}
+  '@fontsource-variable/oxanium@5.3.1':
+    resolution: {integrity: sha512-SyJ4EXDtrR7OMATBOm+mge+P7LfMsm5+99b7kL3KITOmtBtUUJ9x3ResUoDnpdHcvjSdsTPvIYRPzTuF5zMKsQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -688,9 +688,9 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.10':
     optional: true
 
-  '@fontsource-variable/bricolage-grotesque@5.3.1': {}
+  '@fontsource-variable/manrope@5.3.2': {}
 
-  '@fontsource-variable/fraunces@5.3.1': {}
+  '@fontsource-variable/oxanium@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

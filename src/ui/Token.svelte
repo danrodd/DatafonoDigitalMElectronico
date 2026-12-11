@@ -1,34 +1,31 @@
 <script lang="ts">
-  // Pictogram of a player's token, so colour is never the only signal.
+  // Filled vehicle silhouette of a player (car, helicopter, yacht, plane), so colour is never the
+  // only signal. Own drawings; `size` is the width, the height keeps the 52:30 ratio.
   let { player, size = 26 }: { player: number; size?: number } = $props()
 </script>
 
 <svg
-  viewBox="0 0 24 24"
+  viewBox="0 0 52 30"
   width={size}
-  height={size}
-  fill="none"
-  stroke="currentColor"
-  stroke-width="1.8"
-  stroke-linecap="round"
-  stroke-linejoin="round"
+  height={(size * 30) / 52}
+  fill="currentColor"
   aria-hidden="true"
 >
   {#if player === 0}
-    <path d="M3 15.5v-3l2.2-4.2A2 2 0 0 1 7 7.2h8.6a2 2 0 0 1 1.6.8l2.6 3.6 1.2.5v3.4" />
-    <path d="M3 15.5h2.2M9.8 15.5h4.4M18.8 15.5H21M6 11.5h13.5" />
-    <circle cx="7.5" cy="15.8" r="2" />
-    <circle cx="16.5" cy="15.8" r="2" />
+    <path d="M4 20c0-3 1-5 4-6l6-6c2-2 4-3 7-3h12c3 0 5 1 7 3l5 6c3 1 4 3 4 6v3H4z" />
+    <circle cx="14" cy="23" r="5" />
+    <circle cx="39" cy="23" r="5" />
   {:else if player === 1}
-    <path d="M4 5h16M12 5v3" />
-    <path d="M6.5 13a5 5 0 0 1 5-5h1.5a4.5 4.5 0 0 1 4.5 4.5V14H8.5a2 2 0 0 1-2-1z" />
-    <path d="M17.5 11.5 22 10v3l-4.5.5M9 14v3M15 14v3M6.5 17h10.5" />
+    <path d="M8 3h36v2.5H27V9h-3V5.5H8z" />
+    <path d="M14 11h16c6 0 10 4 10 8s-4 6-9 6H20l-6-5-11 2 2-5 9 1z" />
+    <path d="M22 26h16v2H22z" />
   {:else if player === 2}
-    <path d="M2.5 15h19l-2.6 4H5.6z" />
-    <path d="M12 3v12M12 4l6.5 9H12M11 6.5 6 13h5" />
+    <path d="M24 2h2l12 17H24z" />
+    <path d="M21 7v12h-9z" />
+    <path d="M3 21h46l-6 7H9z" />
   {:else}
     <path
-      d="M21 10.5c0-.9-.8-1.5-1.8-1.5H14L9.8 3H8l2.2 6H5.5L3.8 7H2.5l1 4-1 4h1.3l1.7-2h4.7L8 19h1.8l4.2-6h5.2c1 0 1.8-.6 1.8-1.5z"
+      d="M2 14l4-1 5 3 12-1-6-12h5l12 12 10-1c3 0 5 1 5 2s-2 2-5 2l-10-1-12 12h-5l6-12-12-1-5 3-4-1 3-3z"
     />
   {/if}
 </svg>

@@ -1,27 +1,38 @@
-@import "@fontsource-variable/fraunces/opsz.css";
-@import "@fontsource-variable/bricolage-grotesque/standard.css";
+@import "@fontsource-variable/oxanium/wght.css";
+@import "@fontsource-variable/manrope/wght.css";
 
-/* "Bank note" identity: engraved ink on warm paper, a deep-green display, letterpress keys. */
+/* "Card terminal" identity: glossy black device, grey-green LCD, red keys, blue accent. */
 :root {
-  --paper: #f2ead8;
-  --paper-2: #e8dec6;
-  --paper-3: #dccfb1;
-  --ink: #102f27;
-  --ink-2: #2c4a40;
-  --ink-soft: #5b6f66;
-  --glass: #0c2520;
-  --glass-2: #133a31;
-  --glow: #f6e7b8;
-  --gold: #c79a3a;
-  --gold-soft: #e4c477;
-  --red: #b3261e;
-  --red-soft: #f3c7bd;
-  --ok: #2f8f5b;
+  /* device */
+  --shell: #0c0c0e;
+  --rim: #d9dadd;
+  --red: #e3242f;
+  --red-hi: #f2525b;
+  --red-lo: #a3141d;
+  --blue: #3b82f6;
+  --lcd: #c9cfc0;
+  --lcd-2: #b8bfae;
+  --lcd-ink: #20251d;
+  --lcd-soft: rgb(32 37 29 / 62%);
+  --lcd-faint: rgb(32 37 29 / 15%);
+  --card: #fffdf7;
 
-  --p0: #c43c2b;
-  --p1: #c98400;
-  --p2: #1c6fa8;
-  --p3: #6d3fa3;
+  /* dark panels (sheet, side panel, settings) */
+  --paper: #15161a;
+  --paper-2: #1f2127;
+  --paper-3: #33363e;
+  --ink: #e9e9ec;
+  --ink-2: #c3c5cc;
+  --ink-soft: #9a9ca5;
+  --ok: var(--blue);
+  --red-soft: rgb(227 36 47 / 18%);
+
+  --p0: #e3242f;
+  --p1: #22a85a;
+  --p2: #3b82f6;
+  --p3: #f4f4f6;
+  /* White disappears on the off-white card: cards use a pearl grey instead. */
+  --p3-card: #aeb3bc;
 
   --g-brown: #7a4a2a;
   --g-lightBlue: #79c0e6;
@@ -31,13 +42,14 @@
   --g-yellow: #efc31a;
   --g-green: #1f9a52;
   --g-darkBlue: #23419a;
+  --g-event: #2a2d35;
 
-  --display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
-  --sans: "Bricolage Grotesque Variable", "Avenir Next", "Segoe UI", sans-serif;
+  --num: "Oxanium Variable", "Oxanium", ui-monospace, sans-serif;
+  --sans: "Manrope Variable", "Manrope", system-ui, "Segoe UI", sans-serif;
+  --display: var(--sans);
   --radius: 14px;
-  --press: 0 3px 0 var(--ink);
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 *,
@@ -55,18 +67,8 @@ body {
   margin: 0;
   min-height: 100dvh;
   font-family: var(--sans);
-  font-stretch: 92%;
   color: var(--ink);
-  background-color: var(--paper);
-  /* Faint guilloché: two offset ring fields, like the security print on a note. */
-  background-image:
-    repeating-radial-gradient(circle at 0 0, transparent 0 11px, rgb(16 47 39 / 4.5%) 11px 12px),
-    repeating-radial-gradient(
-      circle at 100% 100%,
-      transparent 0 13px,
-      rgb(199 154 58 / 7%) 13px 14px
-    );
-  background-attachment: fixed;
+  background: radial-gradient(900px 500px at 20% -10%, #2a2f3a, transparent 60%), #15161a;
 }
 
 button,
@@ -82,8 +84,15 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--blue);
   outline-offset: 2px;
+}
+
+.num {
+  font-family: var(--num);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 .visually-hidden {

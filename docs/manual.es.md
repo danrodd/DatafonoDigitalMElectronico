@@ -34,7 +34,8 @@ El juego tiene **49 tarjetas**. Cada una tiene una franja blanca con barras negr
 
 ### Cómo leer una tarjeta
 
-- Ponga la tarjeta frente a la cámara con la franja de código visible y buena luz.
+- Sostenga la tarjeta derecha (vertical) y acerque solo la **franja de barras** del borde superior, de modo que quede horizontal dentro del recuadro de la cámara, con buena luz.
+- No hace falta que entre toda la tarjeta: basta con la franja.
 - No importa si está al revés: la app detecta la orientación.
 - La app confirma la lectura con un sonido. Si una tarjeta no se lee, use **Tarjetas manuales** (sección 9).
 

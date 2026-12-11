@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { RECEIPT_LONG_MS, RECEIPT_MS } from '../domain/constants'
-import type { GameEvent, GameState, RefusalReason } from '../domain/state'
-import { closeAuction, pressKey, sendToJail, surrender, undo } from '../domain/terminal'
+import { createGame, type GameEvent, type GameState, type RefusalReason } from '../domain/state'
+import { closeAuction, pressKey, sendToJail, startGame, surrender, undo } from '../domain/terminal'
 import { own, playing, scanAll, withCash } from '../domain/testing'
 import type { BlockReason } from './controls'
-import { eventLine, houseMoveLine, money, outcome, prompt, refusalMessage } from './present'
+import {
+  bankCardNumber,
+  cashDeltas,
+  digits,
+  eventLine,
+  houseMoveLine,
+  logItem,
+  money,
+  outcome,
+  prompt,
+  propertyOf,
+  refusalMessage,
+  visibleLog,
+} from './present'
 
 const REASONS: BlockReason[] = [
   'gameNotStarted',
@@ -57,11 +70,11 @@ describe('refusalMessage', () => {
 describe('houseMoveLine', () => {
   it('tells which house to place, raise, lower or remove', () => {
     expect(houseMoveLine({ property: 2, from: 0, to: 1 })).toBe(
-      'Torre de Pisa: pon la casa en nivel 1',
+      'Avenida Oriental: pon la casa en nivel 1',
     )
-    expect(houseMoveLine({ property: 2, from: 2, to: 3 })).toBe('Torre de Pisa: sube a nivel 3')
-    expect(houseMoveLine({ property: 2, from: 3, to: 1 })).toBe('Torre de Pisa: baja a nivel 1')
-    expect(houseMoveLine({ property: 2, from: 2, to: 0 })).toBe('Torre de Pisa: quita la casa')
+    expect(houseMoveLine({ property: 2, from: 2, to: 3 })).toBe('Avenida Oriental: sube a nivel 3')
+    expect(houseMoveLine({ property: 2, from: 3, to: 1 })).toBe('Avenida Oriental: baja a nivel 1')
+    expect(houseMoveLine({ property: 2, from: 2, to: 0 })).toBe('Avenida Oriental: quita la casa')
   })
 })
 
@@ -136,7 +149,9 @@ describe('eventLine', () => {
   })
 
   it('names players, properties and the Bank', () => {
-    expect(eventLine(samples[20])).toBe('Auto paga M70 de alquiler a Helicóptero por Propiedad P1')
+    expect(eventLine(samples[20])).toBe(
+      'Auto paga M70 de alquiler a Helicóptero por Avenida Mediterráneo',
+    )
     expect(eventLine(samples[24])).toBe('Auto no alcanza a pagar: debe M30 al banco')
     expect(eventLine(samples[39])).toBe('Deshecho: Auto cobra M200 al pasar por la salida')
   })
@@ -158,18 +173,37 @@ describe('outcome', () => {
     expect(out.sound).toBe('cash')
     expect(out.receipt).toEqual({
       title: 'Comprada',
-      lines: ['Auto compra Torre de Pisa por M100'],
-      houses: ['Torre de Pisa: pon la casa en nivel 1'],
+      lines: ['Auto compra Avenida Oriental por M100'],
+      houses: ['Avenida Oriental: pon la casa en nivel 1'],
       players: [0],
+      property: 2,
+      amount: 100,
       ms: RECEIPT_MS,
     })
+  })
+
+  it('shows the start money and every player on the game start receipt', () => {
+    const out = outcome(startGame(scanAll(createGame(), 'B1', 'B3').state))
+    expect(out.receipt?.amount).toBe(1500)
+    expect(out.receipt?.players).toEqual([0, 2])
+  })
+
+  it('shows the rent paid as the receipt amount', () => {
+    const out = outcome(scanAll(own(playing(2), 1, 2, 2), 'P3', 'B1'))
+    expect(out.receipt?.amount).toBe(140)
   })
 
   it('lists payer and owner on a rent receipt and the level rise', () => {
     const out = outcome(scanAll(own(playing(2), 1, 2, 2), 'P3', 'B1'))
     expect(out.receipt?.title).toBe('Alquiler pagado')
     expect(out.receipt?.players).toEqual([0, 1])
-    expect(out.receipt?.houses).toEqual(['Torre de Pisa: sube a nivel 3'])
+    expect(out.receipt?.houses).toEqual(['Avenida Oriental: sube a nivel 3'])
+    expect(out.receipt?.property).toBe(2)
+  })
+
+  it('names no property on a receipt that is not about one', () => {
+    const out = outcome(scanAll(pressKey(playing(2), 'go').state, 'B1'))
+    expect(out.receipt?.property).toBeNull()
   })
 
   it('keeps bigger receipts on screen longer', () => {
@@ -183,7 +217,7 @@ describe('outcome', () => {
     const out = outcome(undo(bought))
     expect(out.receipt?.title).toBe('Deshecho')
     expect(out.receipt?.lines.at(-1)).toBe('Devuelva casas y tarjetas a su lugar en el tablero.')
-    expect(out.receipt?.houses).toEqual(['Torre de Pisa: quita la casa'])
+    expect(out.receipt?.houses).toEqual(['Avenida Oriental: quita la casa'])
   })
 
   it('opens the balance screen for a Bank card in idle', () => {
@@ -206,7 +240,7 @@ describe('outcome', () => {
 
   it('toasts an auction without bids', () => {
     const auction = pressKey(scanAll(playing(2), 'P3').state, 'auction').state
-    expect(outcome(closeAuction(auction)).toast).toBe('Sin pujas: Torre de Pisa sigue libre')
+    expect(outcome(closeAuction(auction)).toast).toBe('Sin pujas: Avenida Oriental sigue libre')
   })
 
   it('plays the fanfare when a bankruptcy ends the game', () => {
@@ -234,7 +268,7 @@ describe('prompt', () => {
 
   it('shows the price of a free property and the rent of an owned one', () => {
     const free = prompt(scanAll(playing(2), 'P3').state)
-    expect(free).toMatchObject({ title: 'Torre de Pisa', label: 'Precio', amount: 'M100' })
+    expect(free).toMatchObject({ title: 'Avenida Oriental', label: 'Precio', amount: 'M100' })
     const owned = prompt(scanAll(own(playing(2), 1, 2, 2), 'P3').state)
     expect(owned).toMatchObject({ label: 'Alquiler', amount: 'M140' })
     expect(owned.detail).toContain('Helicóptero')
@@ -250,7 +284,7 @@ describe('prompt', () => {
   it('shows the current bid and the sold screen', () => {
     const auction = pressKey(scanAll(playing(2), 'P3').state, 'auction').state
     const bid = pressKey(auction, 'bid100').state
-    expect(prompt(bid)).toMatchObject({ title: 'Torre de Pisa', amount: 'M100' })
+    expect(prompt(bid)).toMatchObject({ title: 'Avenida Oriental', amount: 'M100' })
     expect(prompt(closeAuction(bid).state)).toMatchObject({ title: 'Vendido', amount: 'M100' })
   })
 
@@ -264,7 +298,7 @@ describe('prompt', () => {
     expect(prompt(swap)).toMatchObject({
       title: 'Casa embrujada',
       note: 'Intercambio',
-      detail: 'Elegida Torre de Pisa. Ahora un título de otro jugador.',
+      detail: 'Elegida Avenida Oriental. Ahora un título de otro jugador.',
     })
   })
 
@@ -285,5 +319,113 @@ describe('prompt', () => {
   it('announces the winner when the game is over', () => {
     const s = state({ phase: 'over', ranking: [{ player: 1, wealth: 1800, topPrice: 0 }] })
     expect(prompt(s)).toMatchObject({ title: 'Fin de la partida', detail: 'Gana Helicóptero' })
+  })
+})
+
+describe('join sound', () => {
+  it('plays the join chime when a Bank card registers a player, and nothing when one leaves', () => {
+    const joined = scanAll(createGame(), 'B1')
+    expect(outcome(joined).sound).toBe('join')
+    expect(outcome(scanAll(joined.state, 'B1')).sound).toBeNull()
+  })
+})
+
+describe('cashDeltas', () => {
+  it('gives the cash change of every player between two states', () => {
+    const before = playing(3)
+    const after = withCash(withCash(before, 0, before.players[0].cash + 200), 2, 1)
+    expect(cashDeltas(before, after)).toEqual([200, 0, 1 - before.players[2].cash, 0])
+  })
+
+  it('reports no change for players that did not join', () => {
+    expect(cashDeltas(createGame(), createGame())).toEqual([0, 0, 0, 0])
+  })
+})
+
+describe('propertyOf', () => {
+  it('finds the deed on screen in every state that shows one', () => {
+    const shown = scanAll(playing(2), 'P3').state
+    expect(propertyOf(shown)).toBe(2)
+    expect(propertyOf(pressKey(shown, 'auction').state)).toBe(2)
+    expect(
+      propertyOf({ ...playing(2), pending: { kind: 'auctionWon', property: 4, bid: 40 } }),
+    ).toBe(4)
+  })
+
+  it('is null when no deed is on screen', () => {
+    expect(propertyOf(playing(2))).toBeNull()
+    expect(propertyOf(pressKey(playing(2), 'go').state)).toBeNull()
+  })
+})
+
+describe('digits', () => {
+  it('writes bare amounts with Spanish thousands dots, a sign on request', () => {
+    expect(digits(1500)).toBe('1.500')
+    expect(digits(-100)).toBe('−100')
+    expect(digits(200, true)).toBe('+200')
+    expect(digits(0, true)).toBe('0')
+  })
+})
+
+describe('logItem', () => {
+  it('gives the acting player and the signed cash change of a money event', () => {
+    expect(logItem({ type: 'passedGo', player: 1, amount: 200 })).toMatchObject({
+      player: 1,
+      amount: 200,
+    })
+    expect(logItem({ type: 'locationFee', player: 0, amount: 100 })).toMatchObject({
+      player: 0,
+      amount: -100,
+    })
+    expect(
+      logItem({ type: 'bought', player: 2, property: 3, price: 120, auction: false }),
+    ).toMatchObject({
+      player: 2,
+      amount: -120,
+    })
+    expect(
+      logItem({ type: 'paid', from: 3, to: 0, amount: 50, reason: { kind: 'jailExit' } }),
+    ).toMatchObject({ player: 3, amount: -50 })
+  })
+
+  it('has no amount for events that move no money', () => {
+    const item = logItem({ type: 'sentToJail', player: 1, event: null })
+    expect(item).toEqual({
+      player: 1,
+      amount: null,
+      text: eventLine({ type: 'sentToJail', player: 1, event: null }),
+    })
+    expect(logItem({ type: 'marathon', event: 0, rents: 2 }).player).toBeNull()
+  })
+})
+
+describe('visibleLog', () => {
+  const toggle = (player: 0 | 1, joined: boolean): GameEvent => ({
+    type: 'playerToggled',
+    player,
+    joined,
+  })
+
+  it('keeps only the latest join or leave per player (log is newest first)', () => {
+    const log = [
+      toggle(0, false),
+      toggle(1, true),
+      toggle(0, true),
+      toggle(0, false),
+      toggle(1, false),
+    ]
+    expect(visibleLog(log)).toEqual([toggle(0, false), toggle(1, true)])
+  })
+
+  it('leaves every other event untouched', () => {
+    const start: GameEvent = { type: 'gameStarted', startMoney: 1500 }
+    expect(visibleLog([start, toggle(0, true), start])).toEqual([start, toggle(0, true), start])
+  })
+})
+
+describe('bankCardNumber', () => {
+  it('prints the number of each bank card (B1 car 0001 … B4 plane 0004)', () => {
+    expect(bankCardNumber(0)).toBe('0001 1935 6472 7070')
+    expect(bankCardNumber(3)).toBe('0004 1935 6472 7070')
   })
 })

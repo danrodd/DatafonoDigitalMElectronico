@@ -62,3 +62,85 @@ export function clockStep(
   if (ticks <= 0) return { ticks: 0, close: false }
   return { ticks: ticks - 1, close: ticks === 1 }
 }
+
+// ---------- the three hardware keys: ✓ confirm · actions · ✕ cancel ----------
+
+export type HardKey = 'ok' | 'menu' | 'cancel'
+
+/** Options of the actions menu (middle key), in screen order. */
+export const MENU_KEYS: readonly KeyId[] = ['go', 'jail', 'location', 'auction', 'undo']
+
+/** UI state that changes what a hardware key means. */
+export type HardUi = {
+  /** The actions menu is open on the LCD. */
+  menu: boolean
+  /** Option highlighted in the menu. */
+  pick: KeyId | null
+  /** The undo confirmation is on screen. */
+  confirmUndo: boolean
+  /** A receipt or balance screen covers the prompt. */
+  overlay: boolean
+}
+
+export type HardAction =
+  | { kind: 'press'; key: KeyId }
+  | { kind: 'start' }
+  | { kind: 'newGame' }
+  | { kind: 'openMenu' }
+  | { kind: 'closeMenu' }
+  | { kind: 'runMenu' }
+  | { kind: 'undoYes' }
+  | { kind: 'undoNo' }
+  | { kind: 'dismiss' }
+  | { kind: 'none' }
+
+const press = (key: KeyId): HardAction => ({ kind: 'press', key })
+const NONE: HardAction = { kind: 'none' }
+
+function freePropertyOnScreen(s: GameState): boolean {
+  const p = s.pending
+  return (
+    (p.kind === 'property' || p.kind === 'moveProperty') && s.properties[p.property].owner === null
+  )
+}
+
+/**
+ * What a hardware key does now. Confirm and cancel are Listo; cancel starts the auction on a free
+ * property; during an auction confirm bids +20 and the middle key +100; otherwise the middle key
+ * opens the actions menu (Salida, Cárcel, Ubicación, Subasta, Deshacer).
+ */
+export function hardKey(s: GameState, key: HardKey, ui: HardUi): HardAction {
+  if (s.phase === 'setup') return key === 'ok' ? { kind: 'start' } : NONE
+  if (s.phase === 'over') return key === 'ok' ? { kind: 'newGame' } : NONE
+  if (ui.confirmUndo) {
+    if (key === 'menu') return NONE
+    return { kind: key === 'ok' ? 'undoYes' : 'undoNo' }
+  }
+  if (ui.menu) return { kind: key === 'ok' ? 'runMenu' : 'closeMenu' }
+  if (s.pending.kind === 'auction') {
+    return press(key === 'ok' ? 'bid20' : key === 'menu' ? 'bid100' : 'exit')
+  }
+  if (key === 'menu') return { kind: 'openMenu' }
+  if (ui.overlay) return { kind: 'dismiss' }
+  if (key === 'cancel' && freePropertyOnScreen(s)) return press('auction')
+  return press('exit')
+}
+
+/** Null when the hardware key does something now; otherwise why it is dimmed. */
+export function hardKeyBlock(s: GameState, key: HardKey, ui: HardUi): BlockReason | null {
+  const action = hardKey(s, key, ui)
+  switch (action.kind) {
+    case 'press':
+      return keyBlock(s, action.key)
+    case 'start':
+      return s.players.filter((p) => p.joined).length < 2 ? 'notEnoughPlayers' : null
+    case 'openMenu':
+      return jailTileBlock(s)
+    case 'runMenu':
+      return ui.pick ? keyBlock(s, ui.pick) : 'nothingPending'
+    case 'none':
+      return 'nothingPending'
+    default:
+      return null
+  }
+}

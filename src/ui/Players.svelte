@@ -96,22 +96,17 @@
     min-width: 0;
     margin: 0;
     padding: 0.65rem 0.7rem 0.7rem;
-    border: 2px solid var(--ink);
-    border-top: 7px solid var(--c);
+    border: 1px solid var(--paper-3);
+    border-top: 4px solid var(--c);
     border-radius: var(--radius);
-    background: #fbf6ea;
-    box-shadow: var(--press);
+    background: var(--paper-2);
+    color: var(--ink);
     text-align: left;
-    transition:
-      transform 0.15s,
-      box-shadow 0.15s;
+    transition: box-shadow 0.15s;
   }
 
   .tile.lit {
-    transform: translateY(-2px);
-    box-shadow:
-      0 5px 0 var(--ink),
-      0 0 0 3px var(--gold-soft);
+    box-shadow: 0 0 0 2px var(--blue);
   }
 
   header {
@@ -124,16 +119,14 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 2.1rem;
-    height: 2.1rem;
-    border-radius: 50%;
-    background: var(--c);
-    color: #fff;
+    width: 2.4rem;
+    height: 1.6rem;
+    color: var(--c);
   }
 
   .badge :global(svg) {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 2.2rem;
+    height: auto;
   }
 
   .name {
@@ -146,26 +139,26 @@
 
   .cash {
     margin: 0;
-    font-family: var(--display);
-    font-size: clamp(1.55rem, 7.5vw, 2rem);
-    font-weight: 700;
-    font-variation-settings: "opsz" 144;
-    font-variant-numeric: tabular-nums lining-nums;
+    font-family: var(--num);
+    font-size: clamp(1.4rem, 6vw, 1.8rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
   }
 
   .flag {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--ink-2);
+    color: var(--ink-soft);
   }
 
   .jailed {
     background:
-      repeating-linear-gradient(90deg, transparent 0 14px, rgb(16 47 39 / 9%) 14px 17px), #fbf6ea;
+      repeating-linear-gradient(90deg, transparent 0 14px, rgb(255 255 255 / 5%) 14px 17px),
+      var(--paper-2);
   }
 
   .broke {
@@ -174,11 +167,10 @@
 
   .debt {
     border-color: var(--red);
-    box-shadow: 0 3px 0 var(--red);
   }
 
   .owe {
-    color: var(--red);
+    color: var(--red-hi);
     font-size: 0.95rem;
   }
 
@@ -201,7 +193,7 @@
     flex: 1 1 auto;
     min-height: 2.6rem;
     padding: 0.3rem 0.5rem;
-    border: 1.5px solid var(--ink);
+    border: 1px solid var(--paper-3);
     border-radius: 9px;
     background: var(--paper);
     font-size: 0.85rem;
@@ -221,32 +213,28 @@
 
   .join {
     align-items: flex-start;
-    min-height: 7.5rem;
+    min-height: 6.5rem;
     font: inherit;
     border-style: dashed;
     border-top-style: solid;
     background: transparent;
-    box-shadow: none;
   }
 
   .join .badge {
-    filter: grayscale(1);
-    opacity: 0.5;
+    opacity: 0.4;
   }
 
   .join.in {
     border-style: solid;
-    background: #fbf6ea;
-    box-shadow: var(--press);
+    background: var(--paper-2);
   }
 
   .join.in .badge {
-    filter: none;
     opacity: 1;
   }
 
   .join .name {
-    font-size: 1.2rem;
+    font-size: 1.1rem;
   }
 
   .state {
@@ -257,6 +245,6 @@
 
   .join.in .state {
     font-weight: 700;
-    color: var(--ok);
+    color: var(--blue);
   }
 </style>

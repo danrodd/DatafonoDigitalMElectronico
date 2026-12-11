@@ -420,30 +420,30 @@ Format: 5 slots, left to right; `.` empty, `L`/`R` bar position; the middle char
 
 Board sides: P1–P5, P6–P11, P12–P17, P18–P22.
 
-| #   | Name (placeholder)    | Group      | Price | L1  | L2  | L3  | L4  | L5   |
-| --- | --------------------- | ---------- | ----- | --- | --- | --- | --- | ---- |
-| 1   | TBD                   | brown      | 60    | 70  | 130 | 220 | 370 | 750  |
-| 2   | TBD                   | brown      | 60    | 70  | 130 | 220 | 370 | 750  |
-| 3   | Torre de Pisa         | light blue | 100   | 80  | 140 | 240 | 410 | 800  |
-| 4   | Venecia               | light blue | 100   | 80  | 140 | 240 | 410 | 800  |
-| 5   | Coliseo               | light blue | 120   | 100 | 160 | 260 | 440 | 860  |
-| 6   | Arco del Triunfo      | pink       | 140   | 110 | 180 | 290 | 460 | 900  |
-| 7   | Campos Elíseos        | pink       | 140   | 110 | 180 | 290 | 460 | 900  |
-| 8   | Torre Eiffel          | pink       | 160   | 130 | 200 | 310 | 490 | 980  |
-| 9   | Fuentes danzantes     | orange     | 180   | 140 | 210 | 330 | 520 | 1000 |
-| 10  | Islas Palm            | orange     | 180   | 140 | 210 | 330 | 520 | 1000 |
-| 11  | Burj Khalifa          | orange     | 200   | 160 | 230 | 350 | 550 | 1100 |
-| 12  | Oktoberfest           | red        | 220   | 170 | 250 | 380 | 580 | 1160 |
-| 13  | Bundestag             | red        | 220   | 170 | 250 | 380 | 580 | 1160 |
-| 14  | Puerta de Brandeburgo | red        | 240   | 190 | 270 | 400 | 610 | 1200 |
-| 15  | Universidad de Oxford | yellow     | 260   | 200 | 280 | 420 | 640 | 1300 |
-| 16  | Estadio de Wembley    | yellow     | 260   | 200 | 280 | 420 | 640 | 1300 |
-| 17  | Big Ben               | yellow     | 280   | 220 | 300 | 440 | 670 | 1340 |
-| 18  | Shanghái              | green      | 300   | 230 | 320 | 460 | 700 | 1400 |
-| 19  | Gran Muralla China    | green      | 300   | 230 | 320 | 460 | 700 | 1400 |
-| 20  | Hong Kong             | green      | 320   | 250 | 340 | 480 | 730 | 1440 |
-| 21  | Hollywood             | dark blue  | 350   | 270 | 360 | 510 | 740 | 1500 |
-| 22  | Wall Street           | dark blue  | 400   | 300 | 400 | 560 | 810 | 1600 |
+| #   | Name (Spanish ed.)         | Group      | Price | L1  | L2  | L3  | L4  | L5   |
+| --- | -------------------------- | ---------- | ----- | --- | --- | --- | --- | ---- |
+| 1   | Avenida Mediterráneo       | brown      | 60    | 70  | 130 | 220 | 370 | 750  |
+| 2   | Avenida Báltica            | brown      | 60    | 70  | 130 | 220 | 370 | 750  |
+| 3   | Avenida Oriental           | light blue | 100   | 80  | 140 | 240 | 410 | 800  |
+| 4   | Avenida Vermont            | light blue | 100   | 80  | 140 | 240 | 410 | 800  |
+| 5   | Avenida Connecticut        | light blue | 120   | 100 | 160 | 260 | 440 | 860  |
+| 6   | Plaza San Carlos           | pink       | 140   | 110 | 180 | 290 | 460 | 900  |
+| 7   | Avenida Estados            | pink       | 140   | 110 | 180 | 290 | 460 | 900  |
+| 8   | Avenida Virginia           | pink       | 160   | 130 | 200 | 310 | 490 | 980  |
+| 9   | Plaza St. James            | orange     | 180   | 140 | 210 | 330 | 520 | 1000 |
+| 10  | Avenida Tennessee          | orange     | 180   | 140 | 210 | 330 | 520 | 1000 |
+| 11  | Avenida Nueva York         | orange     | 200   | 160 | 230 | 350 | 550 | 1100 |
+| 12  | Avenida Kentucky           | red        | 220   | 170 | 250 | 380 | 580 | 1160 |
+| 13  | Avenida Indiana            | red        | 220   | 170 | 250 | 380 | 580 | 1160 |
+| 14  | Avenida Illinois           | red        | 240   | 190 | 270 | 400 | 610 | 1200 |
+| 15  | Avenida Atlántico          | yellow     | 260   | 200 | 280 | 420 | 640 | 1300 |
+| 16  | Avenida Ventnor            | yellow     | 260   | 200 | 280 | 420 | 640 | 1300 |
+| 17  | Jardines Marvin            | yellow     | 280   | 220 | 300 | 440 | 670 | 1340 |
+| 18  | Avenida Pacífico           | green      | 300   | 230 | 320 | 460 | 700 | 1400 |
+| 19  | Avenida Carolina del Norte | green      | 300   | 230 | 320 | 460 | 700 | 1400 |
+| 20  | Avenida Pensilvania        | green      | 320   | 250 | 340 | 480 | 730 | 1440 |
+| 21  | Plaza Park                 | dark blue  | 350   | 270 | 360 | 510 | 740 | 1500 |
+| 22  | El Muelle                  | dark blue  | 400   | 300 | 400 | 560 | 810 | 1600 |
 
 > Verify names and values against our Spanish cards (open question §8).
 

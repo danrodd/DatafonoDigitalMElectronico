@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Tarjetas v3</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 40px;
+        background: #1f2430;
+        font-family: "Bahnschrift", "Segoe UI", Arial, sans-serif;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 40px;
+        justify-content: center;
+      }
+
+      /* Marco común */
+      .card {
+        position: relative;
+        width: 300px;
+        height: 440px;
+        background: #fffdf7;
+        border-radius: 18px;
+        padding: 10px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      }
+      .frame {
+        position: relative;
+        height: 100%;
+        border: 3px solid var(--c);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Parte superior: cinta diagonal + hexágono + nombre */
+      .ribbon {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 120px;
+        background: var(--c);
+        clip-path: polygon(0 0, 100% 0, 100% 35%, 0 100%);
+      }
+      .hex {
+        position: absolute;
+        top: 12px;
+        right: 14px;
+        width: 62px;
+        height: 70px;
+        background: #fffdf7;
+        clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+        display: grid;
+        place-items: center;
+        font-size: 30px;
+        font-weight: 800;
+        color: #1d1d1d;
+      }
+      .name {
+        position: relative;
+        margin: 112px 16px 0;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 0.95;
+        font-stretch: condensed;
+        letter-spacing: -0.5px;
+        text-transform: uppercase;
+        color: #1d1d1d;
+      }
+
+      /* Tabla: bloque sólido de borde a borde */
+      .head {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 16px 6px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 2.5px;
+        color: #8a8a8a;
+      }
+      .table {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .row {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        color: #1d1d1d;
+        border-top: 1px solid rgba(0, 0, 0, 0.06);
+      }
+      .row.dark {
+        color: #fff;
+        border-top-color: rgba(255, 255, 255, 0.15);
+      }
+      /* Nivel: 5 hexágonos (eco del hexágono del número), resaltado el actual */
+      .lvl {
+        display: flex;
+        gap: 3px;
+      }
+      .pip {
+        width: 20px;
+        height: 23px;
+        clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+        background: currentColor;
+        opacity: 0.18;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .pip.on {
+        opacity: 1;
+      }
+      .pip.on span {
+        color: #fffdf7;
+      }
+      .row.dark .pip.on span {
+        color: var(--c);
+      }
+      .rent {
+        margin-left: auto;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+      }
+      .rent small {
+        font-size: 15px;
+        font-weight: 600;
+        opacity: 0.55;
+        margin-right: 3px;
+        vertical-align: 4px;
+      }
+
+      /* Reverso: código de barras + casa en panel oscuro */
+      .back {
+        display: flex;
+        flex-direction: column;
+        padding: 14px;
+      }
+      .barcode {
+        height: 96px;
+        display: flex;
+        justify-content: center;
+        align-items: stretch;
+        margin: 4px 0 14px;
+      }
+      .barcode i {
+        background: #151515;
+      }
+      .panel {
+        flex: 1;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 60%, #2c2f33 0%, #141518 55%, #0a0a0b 100%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mesa" style="display: contents;"></div>
+
+    <script>
+      // Edita estos arreglos para generar más tarjetas.
+      const MONEDA = '$'
+      const propiedades = [
+        {
+          numero: 7,
+          nombre: 'Avenida Estados',
+          color: '#c8327f',
+          rentas: [110, 180, 290, 460, 900],
+        },
+      ]
+      const REVERSO = { color: '#34c3bd' }
+      // Ancho de barra / hueco alternados (px). Cambiarlo cambia el código.
+      const BARRAS = [14, 4, 6, 3, 16, 5, 4, 3, 10, 6, 3, 4, 18, 3, 6, 5, 12]
+
+      // Intensidad del color por nivel: tinte suave → color pleno.
+      const INTENSIDAD = [10, 22, 38, 70, 100]
+
+      const propiedad = (p) => `
+    <div class="card" style="--c:${p.color}"><div class="frame">
+      <div class="ribbon"></div>
+      <div class="hex">${p.numero}</div>
+      <div class="name">${p.nombre}</div>
+      <div class="head"><span>NIVEL DE RENTA</span><span>RENTA</span></div>
+      <div class="table">
+        ${p.rentas
+          .map(
+            (r, i) => `
+          <div class="row ${INTENSIDAD[i] >= 70 ? 'dark' : ''}"
+               style="background:color-mix(in srgb, var(--c) ${INTENSIDAD[i]}%, #fffdf7)">
+            <div class="lvl">${[1, 2, 3, 4, 5].map((n) => `<div class="pip ${n === i + 1 ? 'on' : ''}">${n === i + 1 ? `<span>${n}</span>` : ''}</div>`).join('')}</div>
+            <div class="rent"><small>${MONEDA}</small>${r}</div>
+          </div>`,
+          )
+          .join('')}
+      </div>
+    </div></div>`
+
+      const codigo = () =>
+        BARRAS.map((w, i) =>
+          i % 2 === 0 ? `<i style="width:${w}px"></i>` : `<span style="width:${w}px"></span>`,
+        ).join('')
+
+      // Ficha de casa en 3/4: muro largo con ranuras, frontón a la derecha, techo a dos aguas y orificio.
+      const casaSvg = (c) => {
+        const ranuras = [53, 76, 99, 122]
+          .map((x) => {
+            const top = 95 + ((x - 30) * 25) / 115,
+              bot = 142 + ((x - 30) * 28) / 115
+            return `<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="#000" stroke-opacity=".22" stroke-width="2"/>`
+          })
+          .join('')
+        return `
+    <svg width="210" viewBox="0 0 240 190">
+      <defs>
+        <linearGradient id="luz" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="sombra" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
+        </linearGradient>
+        <radialGradient id="piso"><stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      </defs>
+      <ellipse cx="120" cy="162" rx="105" ry="20" fill="url(#piso)"/>
+      <!-- muro largo -->
+      <polygon points="30,95 145,120 145,170 30,142" fill="${c}"/>
+      <polygon points="30,95 145,120 145,170 30,142" fill="url(#sombra)" opacity=".5"/>
+      ${ranuras}
+      <!-- frontón -->
+      <polygon points="145,120 175,62 205,100 205,148 145,170" fill="${c}"/>
+      <polygon points="145,120 175,62 205,100 205,148 145,170" fill="url(#sombra)"/>
+      <!-- techo -->
+      <polygon points="26,96 147,122 177,60 58,34" fill="${c}"/>
+      <polygon points="26,96 147,122 177,60 58,34" fill="url(#luz)"/>
+      <line x1="58" y1="34" x2="177" y2="60" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+      <!-- orificio -->
+      <ellipse cx="92" cy="62" rx="11" ry="6.5" fill="#000" fill-opacity=".35"/>
+      <ellipse cx="92" cy="60" rx="11" ry="6.5" fill="${c}"/>
+      <ellipse cx="92" cy="60" rx="7" ry="4" fill="#000" fill-opacity=".4"/>
+    </svg>`
+      }
+
+      const reverso = (r) => `
+    <div class="card back">
+      <div class="barcode">${codigo()}</div>
+      <div class="panel">${casaSvg(r.color)}</div>
+    </div>`
+
+      document.getElementById('mesa').innerHTML =
+        propiedades.map(propiedad).join('') + reverso(REVERSO)
+    </script>
+  </body>
+</html>

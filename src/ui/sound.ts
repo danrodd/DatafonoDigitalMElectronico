@@ -2,27 +2,28 @@
 import type { Sound } from './present'
 
 type Note = { freq: number; at: number; length: number; wave: OscillatorType; gain: number }
+type Step = [freq: number, length: number, wave?: OscillatorType, gain?: number]
 
-const n = (
-  freq: number,
-  at: number,
-  length: number,
-  wave: OscillatorType = 'triangle',
-  gain = 0.18,
-) => ({ freq, at, length, wave, gain }) satisfies Note
+/** A run of notes, each starting at 90% of the previous one (the approved mockup's synth). */
+function seq(...steps: Step[]): Note[] {
+  let at = 0
+  return steps.map(([freq, length, wave = 'square', gain = 0.08]) => {
+    const note = { freq, at, length, wave, gain }
+    at += length * 0.9
+    return note
+  })
+}
 
 const CUES: Record<Sound, Note[]> = {
-  beep: [n(1480, 0, 0.06, 'square', 0.07)],
-  tick: [n(2100, 0, 0.03, 'square', 0.05)],
-  ok: [n(784, 0, 0.08), n(1175, 0.07, 0.12)],
-  cash: [n(1047, 0, 0.07), n(1319, 0.06, 0.07), n(1760, 0.12, 0.18, 'sine', 0.2)],
-  error: [n(196, 0, 0.14, 'sawtooth', 0.1), n(147, 0.15, 0.2, 'sawtooth', 0.1)],
+  join: seq([660, 0.09], [880, 0.09], [1320, 0.22, 'triangle', 0.1]),
+  beep: seq([1760, 0.07, 'square', 0.06]),
+  tick: seq([2100, 0.03, 'square', 0.05]),
+  ok: seq([988, 0.08], [1319, 0.14]),
+  cash: seq([1047, 0.06], [1319, 0.06], [1568, 0.06], [2093, 0.2, 'triangle', 0.09]),
+  error: seq([220, 0.18, 'sawtooth', 0.07], [180, 0.22, 'sawtooth', 0.07]),
   fanfare: [
-    n(523, 0, 0.14),
-    n(659, 0.14, 0.14),
-    n(784, 0.28, 0.14),
-    n(1047, 0.42, 0.5, 'triangle', 0.22),
-    n(784, 0.42, 0.5, 'sine', 0.12),
+    ...seq([523, 0.14], [659, 0.14], [784, 0.14], [1047, 0.5, 'triangle', 0.12]),
+    { freq: 784, at: 0.378, length: 0.5, wave: 'sine', gain: 0.07 },
   ],
 }
 

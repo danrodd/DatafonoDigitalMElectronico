@@ -1,435 +1,680 @@
 <script lang="ts">
-  // The terminal display: undo confirmation, balance screen, receipt, final ranking or the
-  // prompt for the current pending state, in that order of priority.
-  import { AUCTION_TICKS } from '../domain/constants'
+  // The LCD. Priority: undo confirmation, actions menu, balance screen, receipt, final ranking,
+  // then the pending state: balance rows (setup / idle), a deed card, the auction or the
+  // generic "focus" layout (kicker, name, big amount, hint).
+  import type { CardId } from '../domain/cards'
+  import { AUCTION_TICKS, GO_AMOUNT, JAIL_EXIT_FEE, LOCATION_FEE } from '../domain/constants'
   import { ownedBy, rentOf, wealthOf } from '../domain/state'
   import { t } from '../i18n'
-  import { eventLine, groupOf, money, playerName, prompt, propertyName } from './present'
+  import Card from './Card.svelte'
+  import { type KeyId, keyBlock, MENU_KEYS } from './controls'
+  import { digits, eventLine, money, playerName, prompt, propertyName, propertyOf } from './present'
   import { store } from './store.svelte'
   import Token from './Token.svelte'
+
+  let { onPlayers }: { onPlayers: () => void } = $props()
 
   const game = $derived(store.game)
   const ask = $derived(prompt(game))
   const pending = $derived(game.pending)
-  const waiting = $derived(game.phase === 'play' && (game.debt !== null || pending.kind !== 'idle'))
-  const bankrupt = $derived(game.players.flatMap((p, i) => (p.joined && p.bankrupt ? [i] : [])))
+  const joined = $derived(game.players.filter((p) => p.joined).length)
+  const deed = $derived(game.debt ? null : propertyOf(game))
+  const lastLine = $derived(game.log[0] ? eventLine(game.log[0]) : null)
+  const showRows = $derived(game.phase === 'setup' || (pending.kind === 'idle' && !game.debt))
+
+  const MENU_AMOUNT: Partial<Record<KeyId, string>> = {
+    go: digits(GO_AMOUNT, true),
+    jail: digits(-JAIL_EXIT_FEE),
+    location: digits(-LOCATION_FEE),
+    auction: '⇄',
+    undo: '↶',
+  }
+  const menuKeys = $derived(MENU_KEYS.filter((k) => k !== 'undo' || game.undo !== null))
+
+  const deedId = (k: number) => `P${k + 1}` as CardId
+  /** Big amount of a prompt without the currency letter: "M160" -> "160". */
+  const bare = (amount: string) => amount.replace('M', '')
 </script>
 
-{#snippet pips(level: number)}
-  <span class="pips" role="img" aria-label={t('balance.level', { level })}>
-    {#each [1, 2, 3, 4, 5] as n (n)}
-      <i class:on={n <= level}></i>
+{#snippet bar(left: string, right: string)}
+  <p class="bar"><span class="on">{left}</span><span>{right}</span></p>
+{/snippet}
+
+{#snippet ticks(on: number, total: number, label: string)}
+  <span class="ticks" role="img" aria-label={label}>
+    {#each Array.from({ length: total }, (_, k) => k) as k (k)}
+      <i class:off={k >= on}></i>
     {/each}
   </span>
 {/snippet}
 
-<section class="screen" aria-live="polite">
+<section class="lcd" aria-live="polite" aria-label={t('app.title')}>
   {#if store.confirmUndo && game.undo}
-    <div class="panel confirm">
-      <p class="kicker">{t('key.undo')}</p>
-      <h2>{t('undo.ask')}</h2>
-      <p class="detail">{eventLine(game.undo.action)}</p>
-      <div class="row">
-        <button type="button" class="act danger" onclick={() => store.undo()}>
-          {t('undo.yes')}
-        </button>
-        <button type="button" class="act" onclick={() => store.cancelUndo()}>{t('undo.no')}</button>
-      </div>
+    {@render bar(t('key.undo'), '')}
+    <div class="focus">
+      <span class="name">{t('undo.ask')}</span>
+      <span class="hint">{eventLine(game.undo.action)}</span>
     </div>
+    <p class="msg"><span>✓ {t('undo.yes')}</span><span>✕ {t('undo.no')}</span></p>
+  {:else if store.menu}
+    {@render bar(t('lcd.actions'), t('lcd.actionsHint'))}
+    <fieldset class="menu">
+      <legend class="visually-hidden">{t('lcd.actions')}</legend>
+      {#each menuKeys as key (key)}
+        {@const blocked = keyBlock(game, key) !== null}
+        <button
+          type="button"
+          class="opt"
+          class:sel={store.pick === key}
+          class:wide={key === 'undo'}
+          aria-pressed={store.pick === key}
+          aria-disabled={blocked}
+          onclick={() => store.pickMenu(key)}
+        >
+          <b>{t(`key.${key}`)}</b>
+          <span class="num amt">{MENU_AMOUNT[key]}</span>
+        </button>
+      {/each}
+    </fieldset>
   {:else if store.balance !== null}
     {@const p = store.balance}
-    <button
-      type="button"
-      class="panel tap"
-      onclick={() => store.dismissBalance()}
-      style:--c="var(--p{p})"
-    >
-      <span class="who"><Token player={p} size={30} /> {playerName(p)}</span>
-      <span class="figures">
-        <span><small>{t('balance.cash')}</small><b>{money(game.players[p].cash)}</b></span>
-        <span><small>{t('balance.wealth')}</small><b>{money(wealthOf(game, p))}</b></span>
-      </span>
-      <span class="deeds">
-        {#each ownedBy(game, p) as k (k)}
-          <span class="deed" style:--g="var(--g-{groupOf(k)})">
-            <span class="name">{propertyName(k)}</span>
-            {@render pips(game.properties[k].level)}
-            <span class="rent">{money(rentOf(game, k))}</span>
-          </span>
-        {:else}
-          <span class="detail">{t('balance.none')}</span>
-        {/each}
+    <button type="button" class="screen-tap" onclick={() => store.dismissBalance()}>
+      {@render bar(t('balance.cash'), t('lcd.dismiss'))}
+      <span class="focus">
+        <span class="who"><Token player={p} size={34} /> {playerName(p)}</span>
+        <span class="num big">{digits(game.players[p].cash)}</span>
+        <span class="hint">{t('balance.wealth')}: <b>{money(wealthOf(game, p))}</b></span>
+        <span class="deeds">
+          {#each ownedBy(game, p) as k (k)}
+            <span class="deed" style:--g="var(--g-{game.deeds[k].group})">
+              <span>{propertyName(k)}</span>
+              <span class="num">{t('lcd.level', { level: game.properties[k].level })}</span>
+              <span class="num">{money(rentOf(game, k))}</span>
+            </span>
+          {:else}
+            <span class="hint">{t('balance.none')}</span>
+          {/each}
+        </span>
       </span>
     </button>
   {:else if store.receipt}
     {@const r = store.receipt}
-    <div class="panel receipt">
+    <p class="bar">
+      <span class="on">{r.title}</span>
       <button
         type="button"
         class="close"
         onclick={() => store.dismissReceipt()}
         aria-label={t('receipt.close')}
       >
-        ×
+        ✕
       </button>
-      <h2 class="stamp">{r.title}</h2>
-      <ul class="lines">
-        {#each r.lines as line, i (i)}
-          <li>{line}</li>
-        {/each}
-      </ul>
-      {#if r.houses.length > 0}
-        <p class="kicker">{t('receipt.houses')}</p>
-        <ul class="houses">
-          {#each r.houses as line, i (i)}
+    </p>
+    <div class="split" class:solo={r.property === null}>
+      {#if r.property !== null}
+        <div class="slotcard">
+          <Card
+            id={deedId(r.property)}
+            size="compact"
+            rents={game.deeds[r.property].rents}
+            level={game.properties[r.property].owner === null
+              ? null
+              : game.properties[r.property].level}
+          />
+        </div>
+      {/if}
+      <div class="receipt">
+        {#if r.amount !== null}
+          <span class="num big">{digits(r.amount)}</span>
+        {/if}
+        <ul class="lines">
+          {#each r.lines as line, i (i)}
             <li>{line}</li>
           {/each}
-        </ul>
-      {/if}
-      {#if r.players.length > 0}
-        <p class="balances">
-          {#each r.players as p (p)}
-            <span style:--c="var(--p{p})"
-              ><Token player={p} size={16} /> {playerName(p)}
-              <b>{money(game.players[p].cash)}</b></span
-            >
+          {#each r.houses as line, i (i)}
+            <li class="house">⌂ {line}</li>
           {/each}
-        </p>
-      {/if}
-      {#if waiting}
-        <p class="next"><b>{t('receipt.next')}:</b> {ask.detail}</p>
-      {/if}
-      <span class="timer" style:animation-duration="{r.ms}ms"></span>
+        </ul>
+      </div>
     </div>
+    {#if r.players.length > 0}
+      <div class="rows mini-rows">
+        {#each r.players as p (p)}
+          {@const delta = store.deltas[p] ?? 0}
+          <div class="r" class:sel={delta !== 0}>
+            <Token player={p} size={40} />
+            <span class="num">
+              {#if delta !== 0}
+                <span class="delta">{digits(delta, true)}</span>
+              {/if}
+              {digits(game.players[p].cash)}
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+    <span class="timer" style:animation-duration="{r.ms}ms"></span>
   {:else if game.phase === 'over'}
-    <div class="panel">
-      <p class="kicker">{ask.title}</p>
-      <h2>{ask.detail}</h2>
-      <ol class="ranking">
-        {#each game.ranking as entry, i (entry.player)}
-          <li style:--c="var(--p{entry.player})">
-            <span class="pos">{i + 1}</span>
-            <Token player={entry.player} size={22} />
-            <span class="name">{playerName(entry.player)}</span>
-            <b>{money(entry.wealth)}</b>
-          </li>
+    {@render bar(ask.title, ask.detail)}
+    <ol class="rows ranking">
+      {#each game.ranking as entry, i (entry.player)}
+        <li class="r" class:sel={i === 0}>
+          <Token player={entry.player} size={48} />
+          <span class="num">{digits(entry.wealth)}</span>
+        </li>
+      {/each}
+    </ol>
+    <p class="msg"><span>{ask.detail}</span><span>✓ {t('over.newGame')}</span></p>
+  {:else if showRows}
+    {@const setup = game.phase === 'setup'}
+    {@render bar(
+      setup ? t('lcd.setup') : t('lcd.play'),
+      setup ? t('lcd.setupCount', { count: joined }) : t('lcd.players', { count: joined }),
+    )}
+    <div class="rows">
+      {#each game.players as p, i (i)}
+        {@const delta = store.deltas[i] ?? 0}
+        {@const off = !p.joined || p.bankrupt}
+        <button
+          type="button"
+          class="r"
+          class:off
+          class:sel={delta !== 0 || (setup && p.joined)}
+          aria-label={setup
+            ? t('lcd.join', { player: playerName(i) })
+            : p.joined
+              ? t('lcd.row', { player: playerName(i), amount: money(p.cash) })
+              : playerName(i)}
+          onclick={() => (setup ? store.scan(`B${i + 1}` as CardId) : onPlayers())}
+        >
+          <Token player={i} size={52} />
+          <span class="num">
+            {#if delta !== 0}
+              <span class="delta">{digits(delta, true)}</span>
+            {/if}
+            {#if !p.joined}
+              {t('lcd.empty')}
+            {:else if p.bankrupt}
+              <small>{t('player.bankrupt')}</small>
+            {:else}
+              {digits(p.cash)}
+            {/if}
+          </span>
+        </button>
+      {/each}
+    </div>
+    <p class="msg">
+      {#if setup}
+        <span>{t('lcd.setupMsg')}</span><span>{t('lcd.setupStart')}</span>
+      {:else}
+        <span>{lastLine ?? ask.detail}</span><span>{ask.note ?? ''}</span>
+      {/if}
+    </p>
+  {:else if game.debt}
+    {@const debt = game.debt}
+    {@render bar(ask.title, '')}
+    <div class="focus">
+      <span class="who">
+        <Token player={debt.debtor} size={30} />
+        {playerName(debt.debtor)}
+        {#if debt.creditor !== null}
+          → <Token player={debt.creditor} size={30} /> {playerName(debt.creditor)}
+        {/if}
+      </span>
+      <span class="num big">{digits(debt.remaining)}</span>
+      <span class="hint">{t('lcd.surrender')}</span>
+      <span class="surrender">
+        {#each ownedBy(game, debt.debtor) as k (k)}
+          <button
+            type="button"
+            style:--g="var(--g-{game.deeds[k].group})"
+            onclick={() => store.surrender(k)}
+          >
+            {t('player.surrenderOne', {
+              property: propertyName(k),
+              amount: money(game.deeds[k].price),
+            })}
+          </button>
         {/each}
-        {#each bankrupt as p (p)}
-          <li class="out" style:--c="var(--p{p})">
-            <span class="pos">–</span>
-            <Token player={p} size={22} />
-            <span class="name">{playerName(p)}</span>
-            <b>{t('player.bankrupt')}</b>
-          </li>
-        {/each}
-      </ol>
+      </span>
+    </div>
+  {:else if pending.kind === 'auction'}
+    {@render bar(
+      `${t('prompt.auction')} · ${propertyName(pending.property)}`,
+      `${store.ticks}/${AUCTION_TICKS}`,
+    )}
+    <div class="focus">
+      <span class="name">{propertyName(pending.property)}</span>
+      <span class="num big">{digits(pending.bid)}</span>
+      {@render ticks(store.ticks, AUCTION_TICKS, t('auction.countdown', { ticks: store.ticks }))}
+      <span class="hint">{ask.detail}</span>
+    </div>
+  {:else if deed !== null}
+    {@const owner = game.properties[deed].owner}
+    {@render bar(
+      ask.label ?? ask.title,
+      owner === null ? t('lcd.free') : t('lcd.level', { level: game.properties[deed].level }),
+    )}
+    <div class="split">
+      <div class="slotcard">
+        <Card
+          id={deedId(deed)}
+          size="compact"
+          rents={game.deeds[deed].rents}
+          level={owner === null ? null : game.properties[deed].level}
+        />
+      </div>
+      <div class="focus side">
+        {#if ask.note}
+          <span class="kicker">{ask.note}</span>
+        {/if}
+        {#if owner !== null}
+          <span class="who"><Token player={owner} size={30} /> {playerName(owner)}</span>
+        {/if}
+        {#if ask.amount}
+          <span class="num mid">{bare(ask.amount)}</span>
+        {/if}
+        <span class="hint">{ask.detail}</span>
+      </div>
     </div>
   {:else}
-    {@const deed =
-      pending.kind === 'property' ||
-      pending.kind === 'moveProperty' ||
-      pending.kind === 'auction' ||
-      pending.kind === 'auctionWon'
-        ? pending.property
-        : null}
-    <div
-      class="panel prompt"
-      class:alert={game.debt !== null}
-      class:sold={pending.kind === 'auctionWon'}
-    >
-      {#if deed !== null && !game.debt}
-        <span class="band" style:--g="var(--g-{groupOf(deed)})"></span>
-      {/if}
-      {#if ask.note}
-        <p class="kicker">{ask.note}</p>
-      {/if}
-      <h2>{ask.title}</h2>
+    {@render bar(ask.note ?? ask.title, '')}
+    <div class="focus">
+      <span class="name">{ask.title}</span>
       {#if ask.amount}
-        <p class="amount">
-          {#if ask.label}
-            <small>{ask.label}</small>
-          {/if}
-          <b>{ask.amount}</b>
-        </p>
+        <span class="num big">{bare(ask.amount)}</span>
       {/if}
-      {#if deed !== null && game.properties[deed].owner !== null && !game.debt}
-        {@render pips(game.properties[deed].level)}
-      {/if}
-      {#if pending.kind === 'auction' && !game.debt}
-        <span
-          class="countdown"
-          role="img"
-          aria-label={t('auction.countdown', { ticks: store.ticks })}
-        >
-          {#each Array.from({ length: AUCTION_TICKS }, (_, k) => k) as k (k)}
-            <i class:on={k < store.ticks}></i>
-          {/each}
-        </span>
-      {/if}
-      <p class="detail">{ask.detail}</p>
+      <span class="hint">{ask.detail}</span>
     </div>
+    {#if lastLine}
+      <p class="msg"><span>{lastLine}</span></p>
+    {/if}
   {/if}
 </section>
 
 <style>
-  .screen {
-    position: relative;
-    min-height: 13.5rem;
-    padding: 0.5rem;
-    border-radius: calc(var(--radius) + 6px);
-    background: var(--ink);
-    box-shadow:
-      0 0 0 1px var(--ink),
-      0 10px 24px -12px rgb(16 47 39 / 60%);
-  }
-
-  .panel {
+  .lcd {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    width: 100%;
-    min-height: 12.5rem;
-    margin: 0;
-    padding: 1rem 1.1rem 1.1rem;
+    height: 100%;
+    min-height: 0;
+    padding: 14px 16px;
     overflow: hidden;
-    border: 1px solid rgb(246 231 184 / 18%);
-    border-radius: var(--radius);
-    color: var(--glow);
-    text-align: left;
+    border-radius: 14px;
+    color: var(--lcd-ink);
     background:
-      radial-gradient(120% 90% at 85% 0%, rgb(199 154 58 / 16%), transparent 60%),
-      repeating-linear-gradient(0deg, rgb(255 255 255 / 2.5%) 0 1px, transparent 1px 3px),
-      linear-gradient(160deg, var(--glass-2), var(--glass));
-    animation: arrive 0.28s ease-out;
+      linear-gradient(160deg, rgb(255 255 255 / 35%) 0%, rgb(255 255 255 / 0%) 34%),
+      linear-gradient(180deg, var(--lcd), var(--lcd-2));
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 25%),
+      inset 0 6px 14px rgb(0 0 0 / 18%);
+    container-type: size;
   }
 
-  @keyframes arrive {
-    from {
-      opacity: 0.4;
-      transform: translateY(4px);
-    }
+  .lcd :global(:focus-visible) {
+    outline: 2px solid var(--lcd-ink);
+    outline-offset: 1px;
   }
 
-  .tap {
-    font: inherit;
-    cursor: pointer;
-  }
-
-  h2 {
+  button {
     margin: 0;
-    font-family: var(--display);
-    font-size: clamp(1.45rem, 6.4vw, 2rem);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+  }
+
+  .bar {
+    display: flex;
+    flex: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--lcd-soft);
+  }
+
+  .bar span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bar .on {
+    color: var(--lcd-ink);
+  }
+
+  .close {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    font-size: 16px;
+    color: var(--lcd-ink);
+  }
+
+  /* balance rows: vehicle + money */
+  .rows {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .r {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+    height: min(58px, 17cqh);
+    padding: 0 6px;
+    border-radius: 10px;
+    color: var(--lcd-ink);
+  }
+
+  .r :global(svg) {
+    width: min(52px, 13cqh);
+    height: auto;
+  }
+
+  .r .num {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    font-size: min(50px, 14cqh);
+    line-height: 1;
+  }
+
+  .r.sel {
+    background: rgb(32 37 29 / 10%);
+  }
+
+  .r.off {
+    color: var(--lcd-soft);
+  }
+
+  .r.off .num {
+    font-size: 22px;
+    letter-spacing: 0.1em;
+  }
+
+  .r small {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .delta {
+    margin-right: 10px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--lcd-ink);
+    color: var(--lcd);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .msg {
+    display: flex;
+    flex: none;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding-top: 8px;
+    border-top: 1.5px solid rgb(32 37 29 / 25%);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .msg span:first-child {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .msg span:last-child:not(:first-child) {
+    flex: none;
+    color: var(--lcd-soft);
     font-weight: 600;
-    font-variation-settings: "opsz" 72;
-    line-height: 1.05;
-    letter-spacing: -0.01em;
+  }
+
+  /* focus layout */
+  .focus {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-height: 0;
   }
 
   .kicker {
-    margin: 0;
-    font-size: 0.72rem;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--gold-soft);
-  }
-
-  .detail {
-    margin: auto 0 0;
-    font-size: 1rem;
-    line-height: 1.35;
-    color: rgb(246 231 184 / 82%);
-  }
-
-  .amount {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    margin: 0.15rem 0;
-  }
-
-  .amount small {
-    font-size: 0.75rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--gold-soft);
+    color: var(--lcd-soft);
   }
 
-  .amount b,
-  .figures b {
-    font-family: var(--display);
-    font-size: clamp(2.6rem, 13vw, 3.6rem);
-    font-weight: 700;
-    font-variation-settings: "opsz" 144;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 0.95;
-    color: #fff6da;
-    text-shadow: 0 0 18px rgb(246 231 184 / 25%);
+  .name {
+    font-size: min(28px, 8cqh);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
   }
 
-  .band {
-    position: absolute;
-    inset: 0 0 auto;
-    height: 8px;
-    background: var(--g);
+  .big {
+    font-size: min(76px, 20cqh);
+    line-height: 1;
   }
 
-  .alert {
-    background:
-      repeating-linear-gradient(-45deg, rgb(179 38 30 / 22%) 0 10px, transparent 10px 20px),
-      linear-gradient(160deg, #4a1512, #2a0c0a);
+  .mid {
+    font-size: min(46px, 13cqh);
+    line-height: 1;
   }
 
-  .sold h2 {
-    font-size: clamp(2rem, 10vw, 2.8rem);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--gold-soft);
+  .hint {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--lcd-soft);
   }
 
-  .pips {
+  .hint b {
+    color: var(--lcd-ink);
+  }
+
+  .who {
     display: inline-flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 700;
   }
 
-  .pips i {
-    width: 14px;
-    height: 10px;
-    border: 1.5px solid currentColor;
-    border-radius: 2px 2px 0 0;
-    opacity: 0.55;
-  }
-
-  .pips i.on {
-    background: var(--gold-soft);
-    border-color: var(--gold-soft);
-    opacity: 1;
-  }
-
-  .countdown {
+  .ticks {
     display: flex;
-    gap: 8px;
-    margin: 0.2rem 0;
+    gap: 6px;
   }
 
-  .countdown i {
+  .ticks i {
     flex: 1;
-    height: 10px;
-    border-radius: 5px;
-    background: rgb(246 231 184 / 14%);
+    height: 8px;
+    border-radius: 2px;
+    background: var(--lcd-ink);
     transition: background 0.3s;
   }
 
-  .countdown i.on {
-    background: var(--gold);
+  .ticks i.off {
+    background: var(--lcd-faint);
+  }
+
+  /* deed card + text */
+  .split {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+    margin-top: 8px;
+  }
+
+  .split.solo {
+    grid-template-columns: 1fr;
+  }
+
+  .slotcard {
+    min-height: 0;
+  }
+
+  .side {
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+
+  /* actions menu */
+  .menu {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 1fr;
+    gap: 8px;
+    min-height: 0;
+    margin-top: 10px;
+  }
+
+  .opt {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border: 1.5px solid rgb(32 37 29 / 30%);
+    border-radius: 12px;
+  }
+
+  .opt.wide {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .opt b {
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .amt {
+    font-size: min(26px, 8cqh);
+  }
+
+  .opt.sel {
+    border-color: var(--lcd-ink);
+    background: var(--lcd-ink);
+    color: var(--lcd);
+  }
+
+  .opt[aria-disabled="true"] {
+    border-style: dashed;
+    opacity: 0.45;
+  }
+
+  /* balance screen */
+  .screen-tap {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    cursor: pointer;
+  }
+
+  .deeds {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+  }
+
+  .deed {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    padding-left: 6px;
+    border-left: 5px solid var(--g);
+    font-size: 13px;
+    font-weight: 600;
   }
 
   /* receipt */
   .receipt {
-    color: var(--ink);
-    background:
-      radial-gradient(circle at 10px 0, transparent 7px, #fbf5e6 7.5px) -10px 0 / 20px 100% repeat-x,
-      #fbf5e6;
-    border-color: transparent;
-    animation: slip 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
   }
 
-  @keyframes slip {
-    from {
-      transform: translateY(-14px);
-      opacity: 0;
-    }
-  }
-
-  .stamp {
-    align-self: flex-start;
-    padding: 0.1rem 0.55rem;
-    border: 2.5px solid var(--red);
-    border-radius: 6px;
-    font-size: 1.35rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--red);
-    transform: rotate(-2deg);
-  }
-
-  .lines,
-  .houses {
+  .lines {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .lines li {
-    padding: 0.28rem 0;
-    border-bottom: 1px dashed var(--paper-3);
-    font-size: 1.02rem;
-  }
-
-  .receipt .kicker {
-    margin-top: 0.3rem;
-    color: var(--ink-soft);
-  }
-
-  .houses li {
+    padding: 4px 0;
+    border-bottom: 1px dashed rgb(32 37 29 / 25%);
+    font-size: 14px;
     font-weight: 600;
+    line-height: 1.3;
   }
 
-  .houses li::before {
-    content: "⌂ ";
-    color: var(--red);
+  .lines .house {
+    font-weight: 800;
   }
 
-  .balances {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0.3rem 0 0;
+  /* Receipt players: the main balance rows, smaller, pinned to the bottom of the LCD. */
+  .mini-rows {
+    flex: none;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1.5px solid rgb(32 37 29 / 25%);
   }
 
-  .balances span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.15rem 0.5rem;
-    border-left: 4px solid var(--c);
-    border-radius: 4px;
-    background: var(--paper-2);
-    color: var(--ink);
-    font-size: 0.9rem;
+  .mini-rows .r {
+    height: auto;
+    min-height: 0;
+    padding-block: 2px;
   }
 
-  .balances b {
-    font-family: var(--display);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .next {
-    margin: 0.3rem 0 0;
-    font-size: 0.92rem;
-    color: var(--ink-2);
-  }
-
-  .close {
-    position: absolute;
-    top: 0.4rem;
-    right: 0.4rem;
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    font-size: 1.6rem;
-    line-height: 1;
-    color: var(--ink-soft);
+  .mini-rows .r .num {
+    font-size: min(34px, 9cqh);
   }
 
   .timer {
     position: absolute;
     inset: auto 0 0;
     height: 3px;
-    background: var(--gold);
+    background: var(--lcd-ink);
     transform-origin: left;
     animation: drain linear forwards;
   }
@@ -440,127 +685,25 @@
     }
   }
 
-  /* balance */
-  .who {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--display);
-    font-size: 1.6rem;
-    font-weight: 600;
-  }
-
-  .who :global(svg) {
-    padding: 3px;
-    border-radius: 50%;
-    background: var(--c);
-    color: #fff;
-  }
-
-  .figures {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-  }
-
-  .figures span {
+  /* debt */
+  .surrender {
     display: flex;
     flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
   }
 
-  .figures small {
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--gold-soft);
-  }
-
-  .figures b {
-    font-size: clamp(1.8rem, 9vw, 2.4rem);
-  }
-
-  .deeds {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    margin-top: 0.3rem;
-  }
-
-  .deed {
-    display: grid;
-    grid-template-columns: 1fr auto 4.5rem;
-    align-items: center;
-    gap: 0.5rem;
-    padding-left: 0.5rem;
-    border-left: 5px solid var(--g);
-    font-size: 0.95rem;
-  }
-
-  .rent {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
-  /* ranking */
-  .ranking {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    margin: 0.4rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .ranking li {
-    display: grid;
-    grid-template-columns: 1.6rem auto 1fr auto;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.6rem;
-    border-left: 5px solid var(--c);
-    border-radius: 6px;
-    background: rgb(246 231 184 / 8%);
-    font-size: 1.05rem;
-  }
-
-  .ranking li:first-child {
-    background: rgb(199 154 58 / 28%);
-    font-size: 1.2rem;
-  }
-
-  .ranking .pos {
-    font-family: var(--display);
+  .surrender button {
+    min-height: 40px;
+    padding: 4px 10px;
+    border: 1.5px solid var(--lcd-ink);
+    border-left: 8px solid var(--g);
+    border-radius: 8px;
+    font-size: 14px;
     font-weight: 700;
   }
 
-  .ranking b {
-    font-family: var(--display);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .ranking .out {
-    opacity: 0.6;
-  }
-
-  .row {
-    display: flex;
-    gap: 0.6rem;
-    margin-top: auto;
-  }
-
-  .act {
-    flex: 1;
-    min-height: 3rem;
-    border: 2px solid var(--glow);
-    border-radius: 10px;
-    background: transparent;
-    font-weight: 700;
-    color: var(--glow);
-  }
-
-  .act.danger {
-    border-color: var(--gold);
-    background: var(--gold);
-    color: var(--ink);
+  .ranking .r {
+    height: min(52px, 15cqh);
   }
 </style>

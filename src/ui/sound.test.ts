@@ -68,6 +68,14 @@ describe('sound', () => {
     expect(FakeContext.last?.oscillators).toBe(0)
     if (FakeContext.last) FakeContext.last.state = 'running'
     play('cash')
+    expect(FakeContext.last?.oscillators).toBe(4)
+  })
+
+  it('has a distinct chime for a player joining', async () => {
+    const { play, unlock } = await loadSound()
+    unlock()
+    if (FakeContext.last) FakeContext.last.state = 'running'
+    play('join')
     expect(FakeContext.last?.oscillators).toBe(3)
   })
 

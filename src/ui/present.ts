@@ -25,13 +25,21 @@ import type { es } from '../i18n/es'
 import type { BlockReason } from './controls'
 
 type MsgKey = keyof typeof es
-export type Sound = 'beep' | 'ok' | 'cash' | 'error' | 'fanfare' | 'tick'
+/** `beep` is the card-read blip; `join` the chime of a player registering their Bank card. */
+export type Sound = 'beep' | 'ok' | 'cash' | 'error' | 'fanfare' | 'tick' | 'join'
 
 // ---------- names and amounts ----------
 
+const grouped = (amount: number) => String(Math.abs(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+
 export function money(amount: number): string {
-  const digits = String(Math.abs(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${amount < 0 ? '−' : ''}M${digits}`
+  return `${amount < 0 ? '−' : ''}M${grouped(amount)}`
+}
+
+/** Bare amount for the big LCD digits; `signed` adds + to positive values (delta chips). */
+export function digits(amount: number, signed = false): string {
+  const sign = amount < 0 ? '−' : signed && amount > 0 ? '+' : ''
+  return `${sign}${grouped(amount)}`
 }
 
 export const playerName = (p: PlayerIndex) => t(`token.${p}` as MsgKey)
@@ -176,6 +184,30 @@ export function eventLine(e: GameEvent): string {
   }
 }
 
+/** A history row: who it is about (vehicle icon), signed cash change for them, and the text. */
+export type LogItem = { player: PlayerIndex | null; amount: number | null; text: string }
+
+function signedAmount(e: GameEvent): number | null {
+  switch (e.type) {
+    case 'passedGo':
+    case 'eventBonus':
+    case 'changeReturned':
+    case 'bankCoversDebt':
+      return e.amount
+    case 'locationFee':
+    case 'paid':
+      return -e.amount
+    case 'bought':
+      return -e.price
+    default:
+      return null
+  }
+}
+
+export function logItem(e: GameEvent): LogItem {
+  return { player: playersOf(e)[0] ?? null, amount: signedAmount(e), text: eventLine(e) }
+}
+
 // ---------- outcome of an action: receipt, balance screen, toast, sound ----------
 
 export type Receipt = {
@@ -184,6 +216,10 @@ export type Receipt = {
   houses: string[]
   /** Players whose balance the receipt shows. */
   players: PlayerIndex[]
+  /** Deed the receipt is about (purchase, rent), shown as a card; null otherwise. */
+  property: PropertyIndex | null
+  /** Headline amount (price, rent, start money), unsigned; null when there is none. */
+  amount: number | null
   ms: number
 }
 
@@ -265,6 +301,13 @@ function playersOf(e: GameEvent): Party[] {
   }
 }
 
+/** Deed an event is about, for the card on a receipt. */
+function deedOf(e: GameEvent): PropertyIndex | null {
+  if (e.type === 'paid') return e.reason.kind === 'rent' ? e.reason.property : null
+  if (e.type === 'bought' || e.type === 'rentRaised' || e.type === 'ownerInJail') return e.property
+  return null
+}
+
 export function outcome({ state, events, houseMoves }: Result): Outcome {
   const none: Outcome = { receipt: null, balance: null, toast: null, sound: null }
   const first = events[0]
@@ -273,6 +316,7 @@ export function outcome({ state, events, houseMoves }: Result): Outcome {
   }
   const balance = events.find((e) => e.type === 'balance')
   if (balance) return { ...none, balance: balance.player, sound: 'ok' }
+  if (events.some((e) => e.type === 'playerToggled' && e.joined)) return { ...none, sound: 'join' }
   const noBids = events.find((e) => e.type === 'auctionNoBids')
   if (noBids) return { ...none, toast: eventLine(noBids), sound: 'ok' }
 
@@ -283,7 +327,12 @@ export function outcome({ state, events, houseMoves }: Result): Outcome {
 
   const lines = shown.filter((e) => e.type !== 'debtSettled' || shown.length === 1).map(eventLine)
   if (events.some((e) => e.type === 'undone')) lines.push(t('receipt.undoReminder'))
-  const players = [...new Set(shown.flatMap(playersOf))].filter((p): p is PlayerIndex => p !== null)
+  const started = shown.find((e) => e.type === 'gameStarted')
+  const players = started
+    ? activePlayers(state)
+    : [...new Set(shown.flatMap(playersOf))].filter((p): p is PlayerIndex => p !== null)
+  const signed = shown.map(signedAmount).find((a) => a !== null) ?? null
+  const amount = started ? started.startMoney : signed === null ? null : Math.abs(signed)
   const long = houseMoves.length > 2 || shown.some((e) => LONG.has(e.type))
   const sound: Sound = over ? 'fanfare' : shown.some((e) => MONEY.has(e.type)) ? 'cash' : 'ok'
   return {
@@ -294,9 +343,26 @@ export function outcome({ state, events, houseMoves }: Result): Outcome {
       lines,
       houses: houseMoves.map(houseMoveLine),
       players,
+      property: shown.map(deedOf).find((p) => p !== null) ?? null,
+      amount,
       ms: long ? RECEIPT_LONG_MS : RECEIPT_MS,
     },
   }
+}
+
+/** Cash change of every player from `before` to `after` (0 when unchanged). */
+export const cashDeltas = (before: GameState, after: GameState): number[] =>
+  after.players.map((p, i) => p.cash - (before.players[i]?.cash ?? p.cash))
+
+/** Deed on screen in the pending state, if any. */
+export function propertyOf(s: GameState): PropertyIndex | null {
+  const p = s.pending
+  return p.kind === 'property' ||
+    p.kind === 'moveProperty' ||
+    p.kind === 'auction' ||
+    p.kind === 'auctionWon'
+    ? p.property
+    : null
 }
 
 // ---------- what the screen asks for ----------
@@ -417,3 +483,19 @@ export function prompt(s: GameState): Prompt {
 export const eventTypeName = (e: number) => t(`eventType.${EVENTS[e]}`)
 /** Group of a deed, for colour chips. */
 export const groupOf = (p: PropertyIndex) => DEEDS[p].group
+
+/** The log without stale join/leave toggles: only each player's latest one (log is newest first). */
+export function visibleLog(log: readonly GameEvent[]): GameEvent[] {
+  const seen = new Set<number>()
+  return log.filter((e) => {
+    if (e.type !== 'playerToggled') return true
+    if (seen.has(e.player)) return false
+    seen.add(e.player)
+    return true
+  })
+}
+
+/** Number printed on a bank card: only the first block changes per player (0001 = car). */
+export function bankCardNumber(player: PlayerIndex): string {
+  return `${String(player + 1).padStart(4, '0')} 1935 6472 7070`
+}

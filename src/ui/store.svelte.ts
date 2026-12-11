@@ -2,7 +2,7 @@
 // auction countdown). Every input goes through the domain; this file only wires results to
 // the screen, sounds, timers and localStorage.
 import { applyCodeFix, type CardId, type CodeFixes, cardFromCode, DEEDS } from '../domain/cards'
-import { AUCTION_TICK_MS, BALANCE_SCREEN_MS, TOAST_MS } from '../domain/constants'
+import { AUCTION_TICK_MS, BALANCE_SCREEN_MS, RECEIPT_MS, TOAST_MS } from '../domain/constants'
 import {
   createGame,
   type GameState,
@@ -12,7 +12,7 @@ import {
 } from '../domain/state'
 import * as terminal from '../domain/terminal'
 import { t } from '../i18n'
-import { clockStep, KEYS, type KeyId, keyBlock } from './controls'
+import { clockStep, type HardKey, hardKey, KEYS, type KeyId, keyBlock, MENU_KEYS } from './controls'
 import {
   DEFAULT_SETTINGS,
   restore,
@@ -21,7 +21,14 @@ import {
   STORAGE_KEY,
   serialize,
 } from './persist'
-import { outcome, type Receipt, refusalMessage, type Sound } from './present'
+import {
+  cashDeltas,
+  outcome,
+  propertyOf,
+  type Receipt,
+  refusalMessage,
+  type Sound,
+} from './present'
 import { play } from './sound'
 
 /** Gap between the scan beep and the outcome sound. */
@@ -49,11 +56,22 @@ class Store {
   confirmUndo = $state(false)
   /** Code and card of the last event read by the camera, for the code correction. */
   lastEvent = $state.raw<{ code: string; id: CardId } | null>(null)
+  /** The actions menu (middle key) is open on the LCD, with `pick` highlighted. */
+  menu = $state(false)
+  pick = $state<KeyId | null>(null)
+  /** Cash change per player caused by the last action; empty once it fades. */
+  deltas = $state.raw<number[]>([])
+  /** Last deed shown on screen, for the full card on wide screens. */
+  lastProperty = $state<PropertyIndex | null>(null)
 
-  #timers: Record<'receipt' | 'balance' | 'toast', ReturnType<typeof setTimeout> | undefined> = {
+  #timers: Record<
+    'receipt' | 'balance' | 'toast' | 'deltas',
+    ReturnType<typeof setTimeout> | undefined
+  > = {
     receipt: undefined,
     balance: undefined,
     toast: undefined,
+    deltas: undefined,
   }
   #clock: ReturnType<typeof setInterval> | undefined
 
@@ -110,6 +128,76 @@ class Store {
     else this.confirmUndo = true
   }
 
+  /** One of the three hardware keys (✓ · actions · ✕); see `hardKey` for the mapping. */
+  hard(key: HardKey): void {
+    const ui = {
+      menu: this.menu,
+      pick: this.pick,
+      confirmUndo: this.confirmUndo,
+      overlay: this.receipt !== null || this.balance !== null,
+    }
+    const action = hardKey(this.game, key, ui)
+    switch (action.kind) {
+      case 'press':
+        this.press(action.key)
+        break
+      case 'start':
+        this.startGame()
+        break
+      case 'newGame':
+        this.newGameSamePlayers()
+        break
+      case 'openMenu':
+        this.openMenu()
+        break
+      case 'closeMenu':
+        this.closeMenu()
+        break
+      case 'runMenu':
+        this.runMenu()
+        break
+      case 'undoYes':
+        this.undo()
+        break
+      case 'undoNo':
+        this.cancelUndo()
+        break
+      case 'dismiss':
+        this.receipt = null
+        this.balance = null
+        break
+      case 'none':
+        this.#sound('error')
+    }
+  }
+
+  openMenu(): void {
+    this.pick = MENU_KEYS.find((k) => keyBlock(this.game, k) === null) ?? MENU_KEYS[0]
+    this.menu = true
+  }
+
+  closeMenu(): void {
+    this.menu = false
+  }
+
+  /** Highlights an option; tapping the highlighted option again runs it. */
+  pickMenu(key: KeyId): void {
+    if (this.menu && this.pick === key) this.runMenu()
+    else this.pick = key
+  }
+
+  /** Runs the highlighted option; a blocked one is refused and the menu stays open. */
+  runMenu(): void {
+    const key = this.pick
+    const block = key ? keyBlock(this.game, key) : 'nothingPending'
+    if (!key || block) {
+      this.#refuse(refusalMessage(block ?? 'nothingPending'))
+      return
+    }
+    this.menu = false
+    this.press(key)
+  }
+
   undo(): void {
     this.confirmUndo = false
     this.#apply(terminal.undo(this.game))
@@ -147,6 +235,7 @@ class Store {
     for (const timer of Object.values(this.#timers)) clearTimeout(timer)
     this.toast = null
     this.lastEvent = null
+    this.lastProperty = null
     this.game = createGame(this.game.deeds)
     this.#save()
   }
@@ -218,8 +307,15 @@ class Store {
       return false
     }
     this.confirmUndo = false
+    this.menu = false
+    this.deltas = cashDeltas(this.game, result.state)
+    clearTimeout(this.#timers.deltas)
+    this.#timers.deltas = setTimeout(() => {
+      this.deltas = []
+    }, RECEIPT_MS)
     this.game = result.state
     this.#save()
+    this.lastProperty = propertyOf(this.game) ?? out.receipt?.property ?? this.lastProperty
     this.balance = out.balance
     clearTimeout(this.#timers.balance)
     if (out.balance !== null) {
@@ -256,6 +352,8 @@ class Store {
     this.receipt = null
     this.balance = null
     this.confirmUndo = false
+    this.menu = false
+    this.deltas = []
   }
 
   #sound(sound: Sound, delay = 0): void {

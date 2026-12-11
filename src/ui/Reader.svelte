@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Card reader: camera preview with the reading frame, on/off, flip, torch and clear
-  // messages when the camera cannot run (manual cards keep the game playable).
+  // Card slot: camera preview behind a ribbed reader window with the reading frame and an LED
+  // (red blinking while reading, blue flash after a read, off with the camera off), plus on/off,
+  // flip, torch and clear messages when the camera cannot run (manual cards keep it playable).
   import { onMount } from 'svelte'
   import { Camera, type CameraProblem, READING_AREA } from '../camera/camera'
   import { t } from '../i18n'
@@ -32,6 +33,7 @@
       ? status
       : null,
   )
+  const led = $derived(read ? 'ok' : live ? 'reading' : 'off')
   const area = `left:${READING_AREA.x * 100}%;top:${READING_AREA.y * 100}%;width:${READING_AREA.width * 100}%;height:${READING_AREA.height * 100}%`
 
   async function start() {
@@ -99,122 +101,140 @@
   })
 </script>
 
-<section class="reader" class:live>
-  <div
-    class="view"
-    style:aspect-ratio={ratio}
-    style:width="min(100%, calc(30vh * {ratio}))"
-    hidden={!live}
-  >
-    <!-- svelte-ignore a11y_media_has_caption -->
-    <video
-      bind:this={video}
-      class:mirror={store.settings.facing === 'user'}
-      playsinline
-      muted
-      aria-label={t('camera.video')}
-      onloadedmetadata={() => {
-        if (video.videoWidth && video.videoHeight) ratio = video.videoWidth / video.videoHeight
-      }}
-    ></video>
-    {#key hits}
-      <span class="frame" class:hit={hits > 0} style={area}></span>
-    {/key}
-    <p class="hint">
+<section class="slot {led}">
+  <div class="cam">
+    <div
+      class="view"
+      style:aspect-ratio={ratio}
+      style:width="min(100%, calc(100cqh * {ratio}))"
+      hidden={!live}
+    >
+      <!-- svelte-ignore a11y_media_has_caption -->
+      <video
+        bind:this={video}
+        class:mirror={store.settings.facing === 'user'}
+        playsinline
+        muted
+        aria-label={t('camera.video')}
+        onloadedmetadata={() => {
+          if (video.videoWidth && video.videoHeight) ratio = video.videoWidth / video.videoHeight
+        }}
+      ></video>
+      {#key hits}
+        <span class="guide" class:hit={hits > 0} style={area}></span>
+      {/key}
+    </div>
+
+    {#if problem}
+      <div class="message" role="alert">
+        <p>{t(`camera.${problem}`)}</p>
+        <div class="row">
+          {#if problem !== 'insecure'}
+            <button type="button" class="pill" onclick={start}>{t('camera.retry')}</button>
+          {/if}
+          <button type="button" class="pill solid" onclick={onManual}>{t('sheet.cards')}</button>
+        </div>
+      </div>
+    {:else if status === 'off'}
+      <button type="button" class="cta" aria-pressed={false} onclick={toggle}>
+        {t('camera.start')}
+      </button>
+    {/if}
+  </div>
+  <div class="grill" aria-hidden="true"></div>
+  <span class="led" aria-hidden="true"></span>
+
+  {#if live}
+    <p class="label" aria-live="polite">
       {#if status === 'starting'}
         {t('camera.starting')}
       {:else if read}
         ✓ {read}
       {:else}
-        {t('camera.aim')}
+        {t('slot.aim')}
       {/if}
     </p>
-  </div>
-
-  {#if problem}
-    <div class="message" role="alert">
-      <p>{t(`camera.${problem}`)}</p>
-      <div class="row">
-        {#if problem !== 'insecure'}
-          <button type="button" class="pill" onclick={start}>{t('camera.retry')}</button>
-        {/if}
-        <button type="button" class="pill solid" onclick={onManual}>{t('sheet.cards')}</button>
-      </div>
-    </div>
   {/if}
 
   <div class="controls">
-    <button type="button" class="pill solid" aria-pressed={store.settings.camera} onclick={toggle}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M4 8h3l1.5-2h7L17 8h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linejoin="round"
-        />
-      </svg>
-      {store.settings.camera ? t('camera.stop') : t('camera.start')}
-    </button>
+    {#if store.settings.camera}
+      <button
+        type="button"
+        class="icon"
+        aria-pressed={true}
+        onclick={toggle}
+        aria-label={t('camera.stop')}
+        title={t('camera.stop')}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" />
+        </svg>
+      </button>
+    {/if}
     {#if live}
       <button
         type="button"
-        class="pill icon"
+        class="icon"
         onclick={flip}
         aria-label={t('camera.flip')}
         title={t('camera.flip')}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-          />
+          <path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" />
         </svg>
       </button>
       {#if torchSupported}
         <button
           type="button"
-          class="pill icon"
+          class="icon"
           aria-pressed={torch}
           onclick={toggleTorch}
           aria-label={t('camera.torch')}
           title={t('camera.torch')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M13 2 5 13h6l-1 9 8-11h-6z"
-              fill={torch ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linejoin="round"
-            />
+            <path d="M13 2 5 13h6l-1 9 8-11h-6z" fill={torch ? 'currentColor' : 'none'} />
           </svg>
         </button>
       {/if}
     {/if}
-    {#if status === 'off'}
-      <p class="off">{t('camera.off')}</p>
-    {/if}
+    <button type="button" class="icon text" onclick={onManual} aria-label={t('sheet.cards')}>
+      {t('slot.cards')}
+    </button>
   </div>
 </section>
 
 <style>
-  .reader {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+  .slot {
+    position: relative;
+    height: 100%;
+    min-height: 120px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: #060607;
+    box-shadow:
+      inset 0 4px 12px rgb(0 0 0 / 95%),
+      0 1px 0 rgb(255 255 255 / 8%);
+  }
+
+  .cam {
+    position: absolute;
+    inset: 10px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 12px;
+    background: radial-gradient(90% 80% at 50% 100%, #2a2c33, #121317 70%);
+    container-type: size;
+  }
+
+  .off .cam {
+    background: #0f1013;
   }
 
   .view {
     position: relative;
-    margin: 0 auto;
-    overflow: hidden;
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    background: #000;
+    max-height: 100%;
   }
 
   .view[hidden] {
@@ -232,108 +252,163 @@
     transform: scaleX(-1);
   }
 
-  .frame {
+  /* the reader's ribbed window, faint over the camera */
+  .grill {
     position: absolute;
-    border: 2px dashed rgb(246 231 184 / 75%);
+    inset: 10px;
+    border-radius: 12px;
+    pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 22px, rgb(0 0 0 / 35%) 22px 24px);
+  }
+
+  .guide {
+    position: absolute;
+    border: 2px solid rgb(255 255 255 / 55%);
     border-radius: 10px;
-    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 28%);
     pointer-events: none;
   }
 
-  .frame.hit {
+  .guide.hit {
     animation: hit 0.45s ease-out;
   }
 
   @keyframes hit {
     from {
-      border-style: solid;
-      border-color: #59e08f;
-      box-shadow:
-        0 0 0 100vmax rgb(47 143 91 / 35%),
-        inset 0 0 24px #59e08f;
+      border-color: var(--blue);
+      box-shadow: inset 0 0 24px var(--blue);
     }
   }
 
-  .hint {
+  .led {
     position: absolute;
-    inset: auto 0 0;
+    top: 22px;
+    right: 22px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #3a0a0d;
+    box-shadow: inset 0 0 0 1px #000;
+  }
+
+  .reading .led {
+    background: var(--red);
+    box-shadow:
+      0 0 12px 3px rgb(227 36 47 / 80%),
+      0 0 2px #fff inset;
+    animation: blink 1.2s infinite;
+  }
+
+  .ok .led {
+    background: var(--blue);
+    box-shadow: 0 0 12px 3px rgb(59 130 246 / 80%);
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .label {
+    position: absolute;
+    inset: auto 16px 18px;
     margin: 0;
-    padding: 0.3rem 0.6rem;
-    background: linear-gradient(transparent, rgb(0 0 0 / 70%));
-    color: #fff;
-    font-size: 0.9rem;
-    font-weight: 600;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
     text-align: center;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgb(255 255 255 / 75%);
+    text-shadow: 0 1px 2px #000;
+  }
+
+  .cta {
+    padding: 12px 18px;
+    border: 1.5px solid #3a3c44;
+    border-radius: 12px;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 800;
+    color: #e9e9ec;
   }
 
   .message {
-    margin: 0;
-    padding: 0.6rem 0.8rem;
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    background: #fbf6ea;
-    font-size: 0.95rem;
+    max-width: 90%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--red);
+    border-radius: 12px;
+    background: rgb(15 16 19 / 92%);
+    font-size: 13px;
+    line-height: 1.35;
   }
 
   .message p {
-    margin: 0 0 0.5rem;
+    margin: 0 0 8px;
   }
 
-  .message[role="alert"] {
-    border-color: var(--red);
-  }
-
-  .off {
-    flex: 1 1 10rem;
-    align-self: center;
-    margin: 0;
-    font-size: 0.85rem;
-    line-height: 1.25;
-    color: var(--ink-2);
-  }
-
-  .controls,
   .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 6px;
   }
 
   .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    border: 2px solid var(--ink);
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1.5px solid #3a3c44;
     border-radius: 999px;
-    background: #fbf6ea;
+    background: transparent;
     font-weight: 700;
-    box-shadow: var(--press);
-  }
-
-  .pill:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 var(--ink);
   }
 
   .pill.solid {
-    background: var(--ink);
-    color: var(--paper);
+    border-color: var(--red);
+    background: var(--red);
+    color: #fff;
   }
 
-  .pill.icon {
-    justify-content: center;
-    width: 2.75rem;
+  .controls {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    gap: 6px;
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    height: 36px;
     padding: 0;
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: 10px;
+    background: rgb(10 10 12 / 70%);
+    color: #c3c5cc;
   }
 
-  .pill[aria-pressed="true"].icon {
-    background: var(--gold-soft);
+  .icon.text {
+    padding: 0 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
 
-  .pill svg {
-    width: 1.3rem;
-    height: 1.3rem;
+  .icon[aria-pressed="true"] {
+    color: #fff;
+  }
+
+  .icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 </style>
