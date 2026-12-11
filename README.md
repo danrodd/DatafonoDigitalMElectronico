@@ -17,14 +17,15 @@ Svelte 5 · Vite · TypeScript 6 · Vitest · IndexedDB (Dexie) · PWA · Capaci
 
 ## Develop
 
-Requires Node 24+.
+Requires Node 24+ and pnpm 10 (`corepack enable` picks the pinned version).
 
 ```bash
-npm install
-npm run dev      # local server
-npm test         # unit tests
-npm run check    # type check (Svelte + TS)
-npm run build    # production build in dist/
+pnpm install
+pnpm dev     # local server
+pnpm test    # unit tests
+pnpm check   # type check (Svelte + TS)
+pnpm lint    # Biome lint + format check
+pnpm build   # production build in dist/
 ```
 
 UI strings live in `src/i18n/` (Spanish is the source; add `en.ts` typed as `Messages` for English).
