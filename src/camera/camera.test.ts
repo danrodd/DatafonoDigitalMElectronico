@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { cameraProblem, readingArea } from './camera'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Camera, cameraProblem, readingArea } from './camera'
 
 describe('readingArea', () => {
   it('takes the central 84% x 76% of the frame', () => {
@@ -28,5 +28,139 @@ describe('cameraProblem', () => {
     expect(cameraProblem({ name: 'NotReadableError' })).toBe('failed')
     expect(cameraProblem(new Error('boom'))).toBe('failed')
     expect(cameraProblem(null)).toBe('failed')
+  })
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
+const flush = () => new Promise<void>((r) => setTimeout(r, 0))
+
+function fakeStream() {
+  const track = { stop: vi.fn(), getCapabilities: () => ({}) }
+  return { track, stream: { getTracks: () => [track], getVideoTracks: () => [track] } }
+}
+
+const sentinel = () => ({ release: vi.fn(() => Promise.resolve()) })
+
+describe('Camera lifecycle', () => {
+  let getUserMedia: ReturnType<typeof vi.fn>
+  let request: ReturnType<typeof vi.fn>
+  let video: {
+    srcObject: unknown
+    play: ReturnType<typeof vi.fn>
+    readyState: number
+    videoWidth: number
+  }
+
+  beforeEach(() => {
+    getUserMedia = vi.fn(async () => fakeStream().stream)
+    request = vi.fn(async () => sentinel())
+    video = { srcObject: null, play: vi.fn(async () => {}), readyState: 0, videoWidth: 0 }
+    vi.stubGlobal('window', { isSecureContext: true })
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia }, wakeLock: { request } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const camera = (extra: Partial<ConstructorParameters<typeof Camera>[0]> = {}) =>
+    new Camera({
+      video: video as unknown as HTMLVideoElement,
+      isKnown: () => true,
+      onCode: () => {},
+      ...extra,
+    })
+
+  it('takes the wake lock on a normal start and releases it on stop', async () => {
+    const lock = sentinel()
+    request.mockResolvedValueOnce(lock)
+    const cam = camera()
+    expect(await cam.start('environment')).toBeNull()
+    cam.stop()
+    expect(lock.release).toHaveBeenCalledOnce()
+  })
+
+  it('a start stopped while the video starts never takes the wake lock', async () => {
+    const play = deferred<void>()
+    video.play.mockReturnValueOnce(play.promise)
+    const cam = camera()
+    const started = cam.start('environment')
+    await flush()
+    cam.stop()
+    play.resolve()
+    expect(await started).toBe('superseded')
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('releases a wake lock that arrives after stop', async () => {
+    const lock = sentinel()
+    const pending = deferred<typeof lock>()
+    request.mockReturnValueOnce(pending.promise)
+    const cam = camera()
+    const started = cam.start('environment')
+    await flush()
+    cam.stop()
+    pending.resolve(lock)
+    expect(await started).toBe('superseded')
+    expect(lock.release).toHaveBeenCalledOnce()
+  })
+
+  it('overlapping starts keep only the newest wake lock', async () => {
+    const first = sentinel()
+    const second = sentinel()
+    const firstLock = deferred<typeof first>()
+    const secondLock = deferred<typeof second>()
+    request.mockReturnValueOnce(firstLock.promise).mockReturnValueOnce(secondLock.promise)
+    const cam = camera()
+    const a = cam.start('environment')
+    await flush()
+    const b = cam.start('user')
+    await flush()
+    secondLock.resolve(second)
+    firstLock.resolve(first)
+    expect(await a).toBe('superseded')
+    expect(await b).toBeNull()
+    expect(first.release).toHaveBeenCalledOnce()
+    expect(second.release).not.toHaveBeenCalled()
+    cam.stop()
+    expect(second.release).toHaveBeenCalledOnce()
+  })
+
+  it('a stream that arrives after stop is closed and reported as superseded', async () => {
+    const { stream, track } = fakeStream()
+    const media = deferred<typeof stream>()
+    getUserMedia.mockReturnValueOnce(media.promise)
+    const cam = camera()
+    const started = cam.start('environment')
+    cam.stop()
+    media.resolve(stream)
+    expect(await started).toBe('superseded')
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('keeps reading frames after a frame throws, reporting the error once', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    Object.defineProperty(video, 'readyState', {
+      get() {
+        reads += 1
+        throw new Error('frame failed')
+      },
+    })
+    const onError = vi.fn()
+    const cam = camera({ onError })
+    await cam.start('environment')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reads).toBeGreaterThan(3)
+    expect(onError).toHaveBeenCalledOnce()
+    cam.stop()
   })
 })

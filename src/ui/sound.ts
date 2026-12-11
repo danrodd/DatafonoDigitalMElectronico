@@ -28,23 +28,40 @@ const CUES: Record<Sound, Note[]> = {
 
 let context: AudioContext | null = null
 
+/**
+ * Creates or resumes the audio context. Call it from a user gesture: browsers keep a context
+ * created elsewhere (e.g. after a camera scan) suspended. Never throws.
+ */
+export function unlock(): void {
+  try {
+    if (typeof AudioContext === 'undefined') return
+    context ??= new AudioContext()
+    if (context.state === 'suspended') context.resume().catch(() => undefined)
+  } catch {
+    // No audio device or blocked: the app stays silent.
+  }
+}
+
+/** Plays a cue now, or skips it while audio is not running (cues are never queued). Never throws. */
 export function play(sound: Sound): void {
-  if (typeof AudioContext === 'undefined') return
-  context ??= new AudioContext()
   const ctx = context
-  if (ctx.state === 'suspended') ctx.resume().catch(() => undefined)
-  const start = ctx.currentTime + 0.01
-  for (const note of CUES[sound]) {
-    const osc = ctx.createOscillator()
-    const amp = ctx.createGain()
-    osc.type = note.wave
-    osc.frequency.value = note.freq
-    const t0 = start + note.at
-    amp.gain.setValueAtTime(0.0001, t0)
-    amp.gain.exponentialRampToValueAtTime(note.gain, t0 + 0.01)
-    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + note.length)
-    osc.connect(amp).connect(ctx.destination)
-    osc.start(t0)
-    osc.stop(t0 + note.length + 0.02)
+  if (ctx?.state !== 'running') return
+  try {
+    const start = ctx.currentTime + 0.01
+    for (const note of CUES[sound]) {
+      const osc = ctx.createOscillator()
+      const amp = ctx.createGain()
+      osc.type = note.wave
+      osc.frequency.value = note.freq
+      const t0 = start + note.at
+      amp.gain.setValueAtTime(0.0001, t0)
+      amp.gain.exponentialRampToValueAtTime(note.gain, t0 + 0.01)
+      amp.gain.exponentialRampToValueAtTime(0.0001, t0 + note.length)
+      osc.connect(amp).connect(ctx.destination)
+      osc.start(t0)
+      osc.stop(t0 + note.length + 0.02)
+    }
+  } catch {
+    // Audio failure is never the game's problem.
   }
 }

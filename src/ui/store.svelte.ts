@@ -12,13 +12,22 @@ import {
 } from '../domain/state'
 import * as terminal from '../domain/terminal'
 import { t } from '../i18n'
-import { clockStep, type KeyId, keyBlock } from './controls'
-import { DEFAULT_SETTINGS, restore, type Settings, STORAGE_KEY, serialize } from './persist'
+import { clockStep, KEYS, type KeyId, keyBlock } from './controls'
+import {
+  DEFAULT_SETTINGS,
+  restore,
+  type Saved,
+  type Settings,
+  STORAGE_KEY,
+  serialize,
+} from './persist'
 import { outcome, type Receipt, refusalMessage, type Sound } from './present'
 import { play } from './sound'
 
 /** Gap between the scan beep and the outcome sound. */
 const SOUND_GAP_MS = 110
+/** Largest price or rent accepted when editing a deed. */
+export const MAX_DEED_VALUE = 99_999
 
 function readStorage(): string | null {
   try {
@@ -49,7 +58,18 @@ class Store {
   #clock: ReturnType<typeof setInterval> | undefined
 
   constructor() {
-    const saved = restore(readStorage())
+    try {
+      this.#load(restore(readStorage()))
+    } catch {
+      // A save that passed validation but still breaks the app: start fresh, never a broken screen.
+      this.#stopClock()
+      this.#load({ game: createGame(), fixes: {}, settings: DEFAULT_SETTINGS })
+    }
+  }
+
+  #load(saved: Saved): void {
+    // Light every key once so a game that would crash the screen fails here instead.
+    for (const key of KEYS) keyBlock(saved.game, key)
     this.game = saved.game
     this.fixes = saved.fixes
     this.settings = saved.settings
@@ -58,9 +78,10 @@ class Store {
 
   // ---------- inputs ----------
 
-  scan(id: CardId): void {
+  /** Returns false when the terminal refused the card. */
+  scan(id: CardId): boolean {
     this.#sound('beep')
-    this.#apply(terminal.scanCard(this.game, id), SOUND_GAP_MS)
+    return this.#apply(terminal.scanCard(this.game, id), SOUND_GAP_MS)
   }
 
   /** A code fired by the camera; returns the card it maps to, or null when unknown. */
@@ -116,6 +137,9 @@ class Store {
   reset(): void {
     this.#stopClock()
     this.#clearScreen()
+    for (const timer of Object.values(this.#timers)) clearTimeout(timer)
+    this.toast = null
+    this.lastEvent = null
     this.game = createGame(this.game.deeds)
     this.#save()
   }
@@ -129,7 +153,7 @@ class Store {
 
   /** field 0 is the price, 1..5 the rent of that level. Refuses anything but a positive integer. */
   setDeed(property: PropertyIndex, field: number, value: number): boolean {
-    if (!Number.isInteger(value) || value <= 0 || value > 99_999) return false
+    if (!Number.isInteger(value) || value <= 0 || value > MAX_DEED_VALUE) return false
     const deeds = this.game.deeds.map((d, i) => {
       if (i !== property) return d
       const rents = [...d.rents] as typeof d.rents
@@ -155,8 +179,8 @@ class Store {
     this.#save()
     const p = this.game.pending
     const onScreen = p.kind === 'event' && `E${p.event + 1}` === last.id
-    if (onScreen) this.scan(id)
-    this.#showToast(t('settings.fixDone'))
+    // A refused replay already shows why; only confirm the fix when nothing went wrong.
+    if (!onScreen || this.scan(id)) this.#showToast(t('settings.fixDone'))
   }
 
   clearFixes(): void {
@@ -178,11 +202,14 @@ class Store {
 
   // ---------- internals ----------
 
-  #apply(result: Result, soundDelay = 0): void {
+  /** Returns false when the result is a refusal (state unchanged). */
+  #apply(result: Result, soundDelay = 0): boolean {
     const out = outcome(result)
-    if (out.sound) this.#sound(out.sound, soundDelay)
     if (out.toast) this.#showToast(out.toast)
-    if (result.events[0]?.type === 'refused') return
+    if (result.events[0]?.type === 'refused') {
+      if (out.sound) this.#sound(out.sound, soundDelay)
+      return false
+    }
     this.confirmUndo = false
     this.game = result.state
     this.#save()
@@ -201,6 +228,8 @@ class Store {
     const types = result.events.map((e) => e.type)
     if (this.game.pending.kind !== 'auction') this.#stopClock()
     else if (types.includes('auctionStarted') || types.includes('bid')) this.#startClock()
+    if (out.sound) this.#sound(out.sound, soundDelay)
+    return true
   }
 
   #refuse(message: string): void {
@@ -224,8 +253,15 @@ class Store {
 
   #sound(sound: Sound, delay = 0): void {
     if (!this.settings.sound) return
-    if (delay > 0) setTimeout(() => play(sound), delay)
-    else play(sound)
+    const safePlay = () => {
+      try {
+        play(sound)
+      } catch {
+        // Sound is decoration: it must never break a scan or a key press.
+      }
+    }
+    if (delay > 0) setTimeout(safePlay, delay)
+    else safePlay()
   }
 
   #startClock(): void {

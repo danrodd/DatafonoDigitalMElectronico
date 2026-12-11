@@ -7,6 +7,7 @@
   import Reader from './Reader.svelte'
   import Screen from './Screen.svelte'
   import Sheet, { type Tab } from './Sheet.svelte'
+  import { unlock } from './sound'
   import { store } from './store.svelte'
 
   let sheetOpen = $state(false)
@@ -21,6 +22,9 @@
     sheetOpen = true
   }
 </script>
+
+<!-- Audio may only start from a user gesture; every tap or key (re)unlocks it. -->
+<svelte:window onpointerdown={unlock} onkeydown={unlock} />
 
 <div class="app">
   <header class="top">

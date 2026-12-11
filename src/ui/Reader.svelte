@@ -9,6 +9,11 @@
 
   let { onManual }: { onManual: () => void } = $props()
 
+  /** How long the name of a card just read stays on the preview. */
+  const READ_CONFIRM_MS = 1400
+  /** Haptic tick on a successful read. */
+  const READ_VIBRATION_MS = 40
+
   let video: HTMLVideoElement
   let camera: Camera | undefined
   let status = $state<'off' | 'starting' | 'on' | CameraProblem>('off')
@@ -18,6 +23,8 @@
   let read = $state<string | null>(null)
   let hits = $state(0)
   let readTimer: ReturnType<typeof setTimeout> | undefined
+  /** Bumped by every start/stop: only the latest start may set the status. */
+  let startRequest = 0
 
   const live = $derived(status === 'on' || status === 'starting')
   const problem = $derived(
@@ -29,15 +36,17 @@
 
   async function start() {
     if (!camera) return
+    const request = ++startRequest
     status = 'starting'
     torch = false
     const result = await camera.start(store.settings.facing)
-    if (!store.settings.camera) return
+    if (request !== startRequest || result === 'superseded' || !store.settings.camera) return
     status = result ?? 'on'
     torchSupported = camera.torchSupported
   }
 
   function stop() {
+    startRequest += 1
     camera?.stop()
     status = 'off'
     torch = false
@@ -66,11 +75,11 @@
     if (!id) return
     read = cardName(id)
     hits += 1
-    navigator.vibrate?.(40)
+    navigator.vibrate?.(READ_VIBRATION_MS)
     clearTimeout(readTimer)
     readTimer = setTimeout(() => {
       read = null
-    }, 1400)
+    }, READ_CONFIRM_MS)
   }
 
   onMount(() => {

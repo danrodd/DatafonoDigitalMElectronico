@@ -58,4 +58,91 @@ describe('persistence', () => {
     raw.settings = { sound: false, facing: 'sideways' }
     expect(restore(JSON.stringify(raw)).settings).toEqual({ ...DEFAULT_SETTINGS, sound: false })
   })
+
+  describe('pending, debt and undo shapes', () => {
+    const fresh = createGame()
+    const withGame = (patch: Record<string, unknown>) => {
+      const raw = JSON.parse(serialize({ game: playing(2), fixes: {}, settings: DEFAULT_SETTINGS }))
+      raw.game = { ...raw.game, ...patch }
+      return restore(JSON.stringify(raw)).game
+    }
+
+    it.each([
+      { kind: 'property' },
+      { kind: 'property', property: -1 },
+      { kind: 'property', property: 999 },
+      { kind: 'property', property: 1.5 },
+      { kind: 'moveProperty', player: null },
+      { kind: 'moveProperty', player: 7, property: 2 },
+      { kind: 'auction', property: 2 },
+      { kind: 'auction', property: 2, bid: -20 },
+      { kind: 'auction', property: 2, bid: 2.5 },
+      { kind: 'auctionWon', property: 99, bid: 20 },
+      { kind: 'jailExit' },
+      { kind: 'jailExit', player: 4 },
+      { kind: 'moveDeed', player: '1' },
+      { kind: 'event', event: 999, type: 'both', picked: [] },
+      { kind: 'event', event: 0, type: 'dance', picked: [] },
+      { kind: 'event', event: 0, type: 'both', picked: 'x' },
+      { kind: 'event', event: 0, type: 'both', picked: [1.5] },
+    ])('starts fresh from pending %j', (pending) => {
+      expect(withGame({ pending })).toEqual(fresh)
+    })
+
+    it.each([
+      { kind: 'idle' },
+      { kind: 'go' },
+      { kind: 'location' },
+      { kind: 'property', property: 3 },
+      { kind: 'jailExit', player: null },
+      { kind: 'jailExit', player: 1 },
+      { kind: 'moveDeed', player: null },
+      { kind: 'moveProperty', player: 0, property: 5 },
+      { kind: 'auction', property: 2, bid: 0 },
+      { kind: 'auctionWon', property: 2, bid: 120 },
+      { kind: 'event', event: 2, type: 'swap', picked: [1, 4] },
+    ])('keeps a valid pending %j', (pending) => {
+      expect(withGame({ pending }).pending).toEqual(pending)
+    })
+
+    const reason = { kind: 'rent', property: 1, marathon: false }
+    const debt = { debtor: 0, creditor: 1, remaining: 50, reason, surrendered: [] }
+
+    it('keeps a valid debt', () => {
+      expect(withGame({ debt }).debt).toEqual(debt)
+      const bank = { ...debt, creditor: null, reason: { kind: 'jailExit' } }
+      expect(withGame({ debt: bank }).debt).toEqual(bank)
+    })
+
+    it.each([
+      {},
+      { ...debt, debtor: 9 },
+      { ...debt, creditor: 'bank' },
+      { ...debt, remaining: -1 },
+      { ...debt, surrendered: [99] },
+      { ...debt, surrendered: null },
+      { ...debt, reason: { kind: 'rent' } },
+      { ...debt, reason: { kind: 'perProperty', event: 99, count: 1 } },
+      { ...debt, reason: { kind: 'gift' } },
+    ])('starts fresh from debt %j', (bad) => {
+      expect(withGame({ debt: bad })).toEqual(fresh)
+    })
+
+    it('keeps a valid undo snapshot and rejects a malformed one', () => {
+      const game = playing(2)
+      const undo = {
+        action: { type: 'gameStarted' },
+        players: game.players,
+        properties: game.properties,
+        bonusGiven: [],
+        marathon: 0,
+      }
+      expect(withGame({ undo }).undo).toEqual(undo)
+      expect(withGame({ undo: { ...undo, players: [] } })).toEqual(fresh)
+      expect(withGame({ undo: { ...undo, properties: undefined } })).toEqual(fresh)
+      expect(withGame({ undo: { ...undo, action: null } })).toEqual(fresh)
+      expect(withGame({ undo: { ...undo, marathon: 'x' } })).toEqual(fresh)
+      expect(withGame({ undo: {} })).toEqual(fresh)
+    })
+  })
 })

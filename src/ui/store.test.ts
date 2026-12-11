@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createGame, type GameState } from '../domain/state'
+import { playing } from '../domain/testing'
+import { t } from '../i18n'
+import { DEFAULT_SETTINGS, STORAGE_KEY, serialize } from './persist'
+
+const play = vi.fn()
+vi.mock('./sound', () => ({ play: (...args: unknown[]) => play(...args), unlock: () => {} }))
+
+function memoryStorage(initial: Record<string, string> = {}): Storage {
+  const data = new Map(Object.entries(initial))
+  return {
+    get length() {
+      return data.size
+    },
+    clear: () => data.clear(),
+    getItem: (k) => data.get(k) ?? null,
+    key: (i) => [...data.keys()][i] ?? null,
+    removeItem: (k) => void data.delete(k),
+    setItem: (k, v) => void data.set(k, v),
+  }
+}
+
+/** A fresh store module reading `game` (if any) from storage. */
+async function loadStore(game?: GameState) {
+  const saved = game ? serialize({ game, fixes: {}, settings: DEFAULT_SETTINGS }) : undefined
+  vi.stubGlobal('localStorage', memoryStorage(saved ? { [STORAGE_KEY]: saved } : {}))
+  vi.resetModules()
+  return (await import('./store.svelte')).store
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  play.mockReset()
+})
+
+afterEach(() => {
+  vi.doUnmock('./persist')
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('startup', () => {
+  it('restores a valid saved game', async () => {
+    const game = playing(2)
+    expect((await loadStore(game)).game).toEqual(game)
+  })
+
+  it('starts a fresh game when restoring throws', async () => {
+    vi.doMock('./persist', async (original) => ({
+      ...(await original<typeof import('./persist')>()),
+      restore: () => {
+        throw new Error('boom')
+      },
+    }))
+    const store = await loadStore()
+    expect(store.game).toEqual(createGame())
+    expect(store.settings).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('starts a fresh game when the restored game breaks the keys', async () => {
+    const broken = { ...playing(2), pending: { kind: 'property' } } as unknown as GameState
+    vi.doMock('./persist', async (original) => ({
+      ...(await original<typeof import('./persist')>()),
+      restore: () => ({ game: broken, fixes: {}, settings: DEFAULT_SETTINGS }),
+    }))
+    const store = await loadStore()
+    expect(store.game).toEqual(createGame())
+  })
+})
+
+describe('sound', () => {
+  it('a failing sound never loses the scanned card', async () => {
+    const store = await loadStore()
+    play.mockImplementation(() => {
+      throw new Error('no audio')
+    })
+    expect(() => store.scan('B1')).not.toThrow()
+    vi.runAllTimers()
+    expect(store.game.players[0].joined).toBe(true)
+  })
+
+  it('plays the outcome after the new state is applied', async () => {
+    const store = await loadStore()
+    store.scan('B1')
+    store.scan('B2')
+    vi.runAllTimers()
+    let seen: GameState | null = null
+    play.mockImplementation(() => {
+      seen = store.game
+    })
+    store.startGame()
+    expect(play).toHaveBeenCalled()
+    expect(store.game.phase).toBe('play')
+    expect(seen).toBe(store.game)
+  })
+})
+
+describe('reset', () => {
+  it('clears every screen timer and the last event read', async () => {
+    const store = await loadStore(playing(2))
+    store.scanCode('L.LLL')
+    store.press('go')
+    store.notify('hello')
+    expect(store.lastEvent).not.toBeNull()
+    store.reset()
+    expect(store.lastEvent).toBeNull()
+    expect(store.toast).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('fixEvent', () => {
+  const eventOnScreen = (debt: GameState['debt']): GameState => ({
+    ...playing(2),
+    pending: { kind: 'event', event: 0, type: 'both', picked: [] },
+    debt,
+  })
+
+  it('confirms the fix when the replayed card is accepted', async () => {
+    const store = await loadStore(eventOnScreen(null))
+    store.lastEvent = { code: 'L.LLL', id: 'E1' }
+    store.fixEvent('E2')
+    expect(store.toast).toBe(t('settings.fixDone'))
+  })
+
+  it('keeps the refusal when the replayed card is refused', async () => {
+    const debt = {
+      debtor: 0,
+      creditor: 1,
+      remaining: 50,
+      reason: { kind: 'jailExit' as const },
+      surrendered: [],
+    }
+    const store = await loadStore(eventOnScreen(debt))
+    store.lastEvent = { code: 'L.LLL', id: 'E1' }
+    store.fixEvent('E2')
+    expect(store.toast).toBe(t('refusal.debtOpen'))
+    expect(store.fixes).toEqual({ 'L.LLL': 'E2', 'L.RR.': 'E1' })
+  })
+})
+
+describe('setDeed', () => {
+  it('accepts values up to the deed maximum and refuses beyond it', async () => {
+    const { MAX_DEED_VALUE, store } = await loadStore().then(async (store) => ({
+      store,
+      MAX_DEED_VALUE: (await import('./store.svelte')).MAX_DEED_VALUE,
+    }))
+    expect(store.setDeed(0, 0, MAX_DEED_VALUE)).toBe(true)
+    expect(store.setDeed(0, 0, MAX_DEED_VALUE + 1)).toBe(false)
+  })
+})

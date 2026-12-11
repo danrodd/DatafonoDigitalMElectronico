@@ -1,7 +1,7 @@
 // Live game, code fixes and settings in localStorage (PRD §4.18).
 // Anything unreadable or from another version starts fresh instead of crashing the app.
 import type { Facing } from '../camera/camera'
-import { ALL_CARDS, type CardId, type CodeFixes, DEEDS } from '../domain/cards'
+import { ALL_CARDS, type CardId, type CodeFixes, DEEDS, EVENTS } from '../domain/cards'
 import { PLAYER_COUNT } from '../domain/constants'
 import { createGame, type GameState } from '../domain/state'
 
@@ -43,18 +43,52 @@ const isArrayOf = (x: unknown, length: number, item: (y: unknown) => boolean) =>
   Array.isArray(x) && x.length === length && x.every(item)
 
 const PHASES = ['setup', 'play', 'over']
-const PENDING = [
-  'idle',
-  'property',
-  'go',
-  'jailExit',
-  'location',
-  'moveDeed',
-  'moveProperty',
-  'auction',
-  'auctionWon',
-  'event',
-]
+
+const isIndex = (x: unknown, length: number): x is number => isInt(x) && x >= 0 && x < length
+const isPlayerIndex = (x: unknown) => isIndex(x, PLAYER_COUNT)
+const isPlayerOrNull = (x: unknown) => x === null || isPlayerIndex(x)
+const isPropertyIndex = (x: unknown) => isIndex(x, DEEDS.length)
+const isEventIndex = (x: unknown) => isIndex(x, EVENTS.length)
+const isAmount = (x: unknown) => isInt(x) && x >= 0
+const isIndexList = (x: unknown, valid: (y: unknown) => boolean) =>
+  Array.isArray(x) && x.every(valid)
+
+/** Required fields of each pending kind, with the ranges the UI and the engine index into. */
+const PENDING: Record<string, (p: Obj) => boolean> = {
+  idle: () => true,
+  go: () => true,
+  location: () => true,
+  property: (p) => isPropertyIndex(p.property),
+  jailExit: (p) => isPlayerOrNull(p.player),
+  moveDeed: (p) => isPlayerOrNull(p.player),
+  moveProperty: (p) => isPlayerOrNull(p.player) && isPropertyIndex(p.property),
+  auction: (p) => isPropertyIndex(p.property) && isAmount(p.bid),
+  auctionWon: (p) => isPropertyIndex(p.property) && isAmount(p.bid),
+  event: (p) =>
+    isEventIndex(p.event) &&
+    EVENTS.includes(p.type as (typeof EVENTS)[number]) &&
+    isIndexList(p.picked, isPropertyIndex),
+}
+
+const isPending = (p: unknown) =>
+  isObject(p) && Object.hasOwn(PENDING, p.kind as string) && PENDING[p.kind as string](p)
+
+const REASONS: Record<string, (r: Obj) => boolean> = {
+  rent: (r) => isPropertyIndex(r.property) && isBool(r.marathon),
+  jailExit: () => true,
+  perProperty: (r) => isEventIndex(r.event) && isAmount(r.count),
+}
+
+const isReason = (r: unknown) =>
+  isObject(r) && Object.hasOwn(REASONS, r.kind as string) && REASONS[r.kind as string](r)
+
+const isDebt = (d: unknown) =>
+  isObject(d) &&
+  isPlayerIndex(d.debtor) &&
+  isPlayerOrNull(d.creditor) &&
+  isAmount(d.remaining) &&
+  isReason(d.reason) &&
+  isIndexList(d.surrendered, isPropertyIndex)
 
 const isPlayer = (p: unknown) =>
   isObject(p) &&
@@ -67,10 +101,16 @@ const isPlayer = (p: unknown) =>
 const isDeed = (d: unknown) =>
   isObject(d) && typeof d.group === 'string' && isInt(d.price) && isArrayOf(d.rents, 5, isInt)
 
-const isProperty = (p: unknown) =>
-  isObject(p) &&
-  (p.owner === null || (isInt(p.owner) && p.owner >= 0 && p.owner < PLAYER_COUNT)) &&
-  isInt(p.level)
+const isProperty = (p: unknown) => isObject(p) && isPlayerOrNull(p.owner) && isInt(p.level)
+
+const isUndo = (u: unknown) =>
+  isObject(u) &&
+  isObject(u.action) &&
+  typeof u.action.type === 'string' &&
+  isArrayOf(u.players, PLAYER_COUNT, isPlayer) &&
+  isArrayOf(u.properties, DEEDS.length, isProperty) &&
+  Array.isArray(u.bonusGiven) &&
+  isInt(u.marathon)
 
 /** Shape check of the parts the UI and the engine index into; deeper data is trusted. */
 function isGame(g: unknown): g is GameState {
@@ -83,10 +123,9 @@ function isGame(g: unknown): g is GameState {
     Array.isArray(g.bonusGiven) &&
     isInt(g.marathon) &&
     Array.isArray(g.queue) &&
-    (g.debt === null || isObject(g.debt)) &&
-    (g.undo === null || isObject(g.undo)) &&
-    isObject(g.pending) &&
-    PENDING.includes(g.pending.kind as string) &&
+    (g.debt === null || isDebt(g.debt)) &&
+    (g.undo === null || isUndo(g.undo)) &&
+    isPending(g.pending) &&
     Array.isArray(g.ranking) &&
     Array.isArray(g.log)
   )

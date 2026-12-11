@@ -3,7 +3,7 @@
   import { ALL_CARDS, type CardId, parseCard } from '../domain/cards'
   import { t } from '../i18n'
   import { eventName, groupOf, money, propertyName } from './present'
-  import { store } from './store.svelte'
+  import { MAX_DEED_VALUE, store } from './store.svelte'
 
   const events = ALL_CARDS.filter((id) => parseCard(id).kind === 'event')
   const nameOf = (id: CardId) => `${id} · ${eventName(Number(id.slice(1)) - 1)}`
@@ -89,6 +89,7 @@
             type="number"
             inputmode="numeric"
             min="1"
+            max={MAX_DEED_VALUE}
             name="deed-{k}-price"
             value={deed.price}
             onchange={(e) => edit(k, 0, e.currentTarget)}
@@ -101,6 +102,7 @@
               type="number"
               inputmode="numeric"
               min="1"
+              max={MAX_DEED_VALUE}
               name="deed-{k}-rent-{r + 1}"
               value={rent}
               onchange={(e) => edit(k, r + 1, e.currentTarget)}

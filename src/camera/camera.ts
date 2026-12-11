@@ -6,6 +6,8 @@ import { FIRE_IDLE, type FireState, fireStep } from '../scanner/fire'
 export type Facing = 'environment' | 'user'
 export type CameraProblem = 'insecure' | 'denied' | 'noCamera' | 'failed'
 export type Area = { x: number; y: number; width: number; height: number }
+/** A newer start() or a stop() came in while this start was still waiting. */
+export type StartResult = CameraProblem | 'superseded' | null
 
 /** Fixed reading area as fractions of the full frame. */
 export const READING_AREA = { x: 0.08, y: 0.12, width: 0.84, height: 0.76 } as const
@@ -32,6 +34,8 @@ export type CameraOptions = {
   video: HTMLVideoElement
   isKnown: IsKnownCode
   onCode: (code: string) => void
+  /** Called with the first error thrown while reading frames (default: console.error). */
+  onError?: (error: unknown) => void
 }
 
 export class Camera {
@@ -48,10 +52,14 @@ export class Camera {
     this.#options = options
   }
 
-  /** Starts (or restarts) the camera; resolves to a problem, or null when it runs. */
-  async start(facing: Facing): Promise<CameraProblem | null> {
+  /**
+   * Starts (or restarts) the camera; resolves to a problem, 'superseded' when a newer start or a
+   * stop came in meanwhile (anything it acquired is released), or null when it runs.
+   */
+  async start(facing: Facing): Promise<StartResult> {
     this.stop()
     const generation = this.#generation
+    const stale = () => generation !== this.#generation
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return 'insecure'
     let stream: MediaStream
     try {
@@ -60,21 +68,28 @@ export class Camera {
         audio: false,
       })
     } catch (error) {
-      return cameraProblem(error)
+      return stale() ? 'superseded' : cameraProblem(error)
     }
-    if (generation !== this.#generation) {
+    if (stale()) {
       for (const track of stream.getTracks()) track.stop()
-      return null
+      return 'superseded'
     }
+    // From here the stream is ours: a later stop() closes it.
     this.#stream = stream
     const { video } = this.#options
     video.srcObject = stream
     await video.play().catch(() => undefined)
+    if (stale()) return 'superseded'
     const track = stream.getVideoTracks()[0]
     const capabilities = (track?.getCapabilities?.() ?? {}) as { torch?: boolean }
     this.torchSupported = capabilities.torch === true
-    this.#wakeLock = await navigator.wakeLock?.request('screen').catch(() => null)
-    this.#loop(generation, FIRE_IDLE)
+    const wakeLock = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null
+    if (stale()) {
+      wakeLock?.release().catch(() => undefined)
+      return 'superseded'
+    }
+    this.#wakeLock = wakeLock
+    this.#loop(generation, FIRE_IDLE, false)
     return null
   }
 
@@ -100,12 +115,20 @@ export class Camera {
     }
   }
 
-  #loop(generation: number, fire: FireState): void {
+  /** One tick per frame; an error in a tick is reported once and the loop keeps going. */
+  #loop(generation: number, fire: FireState, reported: boolean): void {
     setTimeout(() => {
       if (generation !== this.#generation) return
-      const step = fireStep(fire, this.#read())
-      if (step.fired) this.#options.onCode(step.fired)
-      this.#loop(generation, step.state)
+      let next = fire
+      try {
+        const step = fireStep(fire, this.#read())
+        next = step.state
+        if (step.fired) this.#options.onCode(step.fired)
+      } catch (error) {
+        if (!reported) (this.#options.onError ?? console.error)(error)
+        reported = true
+      }
+      this.#loop(generation, next, reported)
     }, FRAME_MS)
   }
 
