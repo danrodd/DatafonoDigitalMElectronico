@@ -43,6 +43,7 @@ export type Sound =
   | 'jail'
   | 'gate'
   | 'location'
+  | 'build'
 
 // ---------- names and amounts ----------
 
@@ -249,14 +250,14 @@ export type Cue = { sound: Sound; at: number }
 /** Each player's vehicle sound, by player index (car, helicopter, yacht, plane). */
 export const VEHICLE_SOUNDS: readonly Sound[] = ['car', 'helicopter', 'yacht', 'plane']
 /** Room left for a vehicle cue, then for a corner cue (Go, gate, flyby), before the next one. */
-export const VEHICLE_CUE_MS = 1000
-export const CORNER_CUE_MS = 1100
+export const VEHICLE_CUE_MS = 1500
+export const CORNER_CUE_MS = 1500
 /** Start money: one cash-in per player, this far apart. */
-export const STAGGER_MS = 650
+export const STAGGER_MS = 1000
 /** Time a rolling balance takes to reach its new value. */
-export const ROLL_MS = 700
+export const ROLL_MS = 1200
 /** The receipt stays at least this long after the last balance has rolled. */
-const AFTER_ROLL_MS = 2500
+export const AFTER_ROLL_MS = 2500
 
 export type Outcome = {
   receipt: Receipt | null
@@ -400,8 +401,8 @@ const MONEY_IN = new Set<GameEvent['type']>([
 ])
 
 /**
- * Sound sequence of a receipt: the acting player's vehicle, then the corner they are on (Go,
- * jail gate, Location flyby), then the money; balances roll with the money cue. Start money is
+ * Sound sequence of a receipt: the acting player's vehicle, then what happens to them (Go,
+ * jail gate, Location flyby, building on their own deed), then the money; balances roll with the money cue. Start money is
  * one cash-in per player. Being sent to jail rattles the chains.
  */
 function cuePlan(
@@ -439,6 +440,7 @@ function actingPlayer(events: readonly GameEvent[]): PlayerIndex | null {
   for (const e of events) {
     switch (e.type) {
       case 'bought':
+      case 'rentRaised':
       case 'passedGo':
       case 'locationFee':
       case 'releasedOnDoubles':
@@ -453,6 +455,7 @@ function actingPlayer(events: readonly GameEvent[]): PlayerIndex | null {
 function cornerSound(events: readonly GameEvent[]): Sound | null {
   for (const e of events) {
     if (e.type === 'passedGo') return 'go'
+    if (e.type === 'rentRaised') return 'build'
     if (e.type === 'locationFee') return 'location'
     if (e.type === 'releasedOnDoubles') return 'gate'
     if (e.type === 'paid' && e.reason.kind === 'jailExit') return 'gate'

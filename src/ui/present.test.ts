@@ -5,6 +5,7 @@ import { closeAuction, pressKey, sendToJail, startGame, surrender, undo } from '
 import { own, playing, scanAll, withCash } from '../domain/testing'
 import type { BlockReason } from './controls'
 import {
+  AFTER_ROLL_MS,
   bankCardNumber,
   CORNER_CUE_MS,
   cashDeltas,
@@ -185,7 +186,7 @@ describe('outcome', () => {
       players: [0],
       property: 2,
       amount: 100,
-      ms: RECEIPT_MS,
+      ms: Math.max(RECEIPT_MS, VEHICLE_CUE_MS + ROLL_MS + AFTER_ROLL_MS),
       rollAt: VEHICLE_CUE_MS,
       stagger: 0,
     })
@@ -367,6 +368,14 @@ describe('cue sequences', () => {
     const jailed = sendToJail(playing(2), 0).state
     const out = outcome(scanAll(pressKey(jailed, 'jail').state, 'B1'))
     expect(out.cues.map((c) => c.sound)).toEqual(['car', 'gate', 'pay'])
+  })
+
+  it('building on an own deed: the vehicle of the owner, then the hammer', () => {
+    const out = outcome(scanAll(own(playing(2), 0, 2), 'P3', 'B1'))
+    expect(out.cues).toEqual([
+      { sound: 'car', at: 0 },
+      { sound: 'build', at: VEHICLE_CUE_MS },
+    ])
   })
 
   it('Location: vehicle, flyby, then the fee', () => {

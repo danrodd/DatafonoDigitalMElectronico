@@ -127,8 +127,8 @@
   }
 
   dialog::backdrop {
-    background: rgb(0 0 0 / 60%);
-    backdrop-filter: blur(2px);
+    /* no blur: with the live camera behind, it would be redrawn on every video frame */
+    background: rgb(0 0 0 / 65%);
   }
 
   @media (min-width: 900px) {

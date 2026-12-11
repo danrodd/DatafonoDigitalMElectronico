@@ -156,6 +156,27 @@ describe('Camera lifecycle', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
+  it('reads no frame while paused, and reads again once resumed', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    Object.defineProperty(video, 'readyState', {
+      get() {
+        reads += 1
+        return 0
+      },
+    })
+    const cam = camera()
+    await cam.start('environment')
+    cam.paused = true
+    const before = reads
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reads).toBe(before)
+    cam.paused = false
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reads).toBeGreaterThan(before)
+    cam.stop()
+  })
+
   it('keeps reading frames after a frame throws, reporting the error once', async () => {
     vi.useFakeTimers()
     let reads = 0

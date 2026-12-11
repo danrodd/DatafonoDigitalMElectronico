@@ -13,6 +13,10 @@ export type StartResult = CameraProblem | 'superseded' | null
 export const GUIDE_INSET = 0.04
 /** Fallback pace when the browser cannot call back on each new video frame. */
 const FRAME_MS = 40
+/** Pace of the idle loop while reading is paused (e.g. a sheet covers the reader). */
+const PAUSED_MS = 250
+/** A frame that took longer than this gives the page the same time back before the next one. */
+const BUSY_MS = 8
 
 /**
  * Reading area: the part of the frame the preview shows (the preview covers its box, so a frame
@@ -55,6 +59,8 @@ export type CameraOptions = {
 export class Camera {
   /** Set after a successful start. */
   torchSupported = false
+  /** While true the stream stays open but no frame is read (the page keeps the main thread). */
+  paused = false
   #options: CameraOptions
   #stream: MediaStream | null = null
   #wakeLock: WakeLockSentinel | null = null
@@ -141,11 +147,14 @@ export class Camera {
 
   /**
    * One tick per new video frame (or every FRAME_MS where the browser cannot tell); an error in a
-   * tick is reported once and the loop keeps going.
+   * tick is reported once and the loop keeps going. Reading never takes more than about half of
+   * the main thread: a slow frame is followed by an equal pause, so taps and menus stay smooth.
    */
-  #loop(generation: number, fire: FireState, reported: boolean): void {
-    this.#nextFrame(() => {
+  #loop(generation: number, fire: FireState, reported: boolean, busy = 0): void {
+    this.#nextFrame(busy, () => {
       if (generation !== this.#generation) return
+      if (this.paused) return this.#loop(generation, fire, reported)
+      const started = performance.now()
       let next = fire
       try {
         const step = fireStep(fire, this.#read())
@@ -155,16 +164,24 @@ export class Camera {
         if (!reported) (this.#options.onError ?? console.error)(error)
         reported = true
       }
-      this.#loop(generation, next, reported)
+      this.#loop(generation, next, reported, performance.now() - started)
     })
   }
 
-  #nextFrame(tick: () => void): void {
+  #nextFrame(busy: number, tick: () => void): void {
+    if (this.paused) {
+      setTimeout(tick, PAUSED_MS)
+      return
+    }
     const { video } = this.#options
     // A video with no new frames never calls back: stop() and a newer start() begin a new loop.
-    if (typeof video.requestVideoFrameCallback === 'function') {
-      video.requestVideoFrameCallback(tick)
-    } else setTimeout(tick, FRAME_MS)
+    const frame = () => {
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        video.requestVideoFrameCallback(tick)
+      } else setTimeout(tick, FRAME_MS)
+    }
+    if (busy > BUSY_MS) setTimeout(frame, busy)
+    else frame()
   }
 
   /** Grabs the reading area of the current video frame and decodes it. */

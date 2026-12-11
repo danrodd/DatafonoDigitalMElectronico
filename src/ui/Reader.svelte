@@ -8,7 +8,7 @@
   import { cardName } from './present'
   import { store } from './store.svelte'
 
-  let { onManual }: { onManual: () => void } = $props()
+  let { onManual, paused = false }: { onManual: () => void; paused?: boolean } = $props()
 
   /** How long the name of a card just read stays on the preview. */
   const READ_CONFIRM_MS = 1400
@@ -84,8 +84,14 @@
     }, READ_CONFIRM_MS)
   }
 
+  // Nothing reads cards while a sheet covers the reader: the page gets the whole main thread.
+  $effect(() => {
+    if (camera) camera.paused = paused
+  })
+
   onMount(() => {
     camera = new Camera({ video, isKnown: store.isKnownCode, onCode })
+    camera.paused = paused
     if (store.settings.camera) start()
     // Resume: release the camera in the background and reopen it on return.
     const onVisibility = () => {

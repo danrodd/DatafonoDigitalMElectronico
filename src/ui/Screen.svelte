@@ -678,6 +678,13 @@
     font-size: min(34px, 9cqh);
   }
 
+  /* the money moving is the news: a big badge */
+  .mini-rows .delta {
+    padding: 2px 10px;
+    font-size: min(28px, 8cqh);
+    font-weight: 800;
+  }
+
   .mini-rows .r.enter {
     animation: row-in 0.35s ease-out backwards;
   }

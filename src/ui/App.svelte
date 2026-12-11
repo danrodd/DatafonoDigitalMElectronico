@@ -62,7 +62,7 @@
       <Keys />
 
       <div class="reader">
-        <Reader onManual={() => openSheet('cards')} />
+        <Reader onManual={() => openSheet('cards')} paused={sheetOpen} />
       </div>
 
       {#if store.toast}

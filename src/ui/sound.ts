@@ -86,6 +86,11 @@ const SYNTH: Record<Sound, Note[]> = {
     { freq: 320, to: 170, at: 0, length: 0.55, wave: 'sawtooth', gain: 0.04 },
     { freq: 1800, at: 0.6, length: 0.12, wave: 'noise', gain: 0.5, q: 5 },
   ],
+  // Build: three hammer knocks on a new house level.
+  build: [
+    ...repeat(3, 0.3, { freq: 180, length: 0.08, wave: 'noise', gain: 0.6, q: 2 }),
+    { freq: 1319, at: 0.95, length: 0.25, wave: 'triangle', gain: 0.08 },
+  ],
   // Location: something passing by (Doppler whoosh).
   location: [
     { freq: 250, to: 900, at: 0, length: 0.55, wave: 'noise', gain: 0.45, q: 1.5 },
@@ -107,6 +112,7 @@ export const RECORDINGS: Partial<Record<Sound, string>> = {
   jail: 'jail.mp3',
   gate: 'gate.mp3',
   location: 'location.mp3',
+  build: 'build.mp3',
 }
 
 /** Loudness of the recordings next to the synthesized cues. */

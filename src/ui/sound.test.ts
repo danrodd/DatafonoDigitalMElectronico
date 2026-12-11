@@ -105,6 +105,7 @@ describe('sound', () => {
       'cashIn',
       'pay',
       'jail',
+      'build',
       'gate',
       'location',
     ] as const) {
