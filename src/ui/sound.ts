@@ -18,6 +18,11 @@ const CUES: Record<Sound, Note[]> = {
   join: seq([660, 0.09], [880, 0.09], [1320, 0.22, 'triangle', 0.1]),
   beep: seq([1760, 0.07, 'square', 0.06]),
   tick: seq([2100, 0.03, 'square', 0.05]),
+  // Key press: a soft plastic click (bright tap over a short low thump), quieter than any cue.
+  press: [
+    { freq: 1500, at: 0, length: 0.025, wave: 'triangle', gain: 0.05 },
+    { freq: 190, at: 0, length: 0.05, wave: 'sine', gain: 0.09 },
+  ],
   ok: seq([988, 0.08], [1319, 0.14]),
   cash: seq([1047, 0.06], [1319, 0.06], [1568, 0.06], [2093, 0.2, 'triangle', 0.09]),
   error: seq([220, 0.18, 'sawtooth', 0.07], [180, 0.22, 'sawtooth', 0.07]),

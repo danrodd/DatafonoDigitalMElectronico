@@ -9,16 +9,30 @@ export type Area = { x: number; y: number; width: number; height: number }
 /** A newer start() or a stop() came in while this start was still waiting. */
 export type StartResult = CameraProblem | 'superseded' | null
 
-/** Fixed reading area as fractions of the full frame. */
-export const READING_AREA = { x: 0.08, y: 0.12, width: 0.84, height: 0.76 } as const
-const FRAME_MS = 90
+/** Margin of the visible picture left out of the reading area (the guide frame), per side. */
+export const GUIDE_INSET = 0.04
+/** Fallback pace when the browser cannot call back on each new video frame. */
+const FRAME_MS = 40
 
-export function readingArea(width: number, height: number): Area {
+/**
+ * Reading area: the part of the frame the preview shows (the preview covers its box, so a frame
+ * with another shape is cropped), less the guide inset. Without a view size, the whole frame.
+ */
+export function readingArea(width: number, height: number, viewWidth = 0, viewHeight = 0): Area {
+  let visibleWidth = width
+  let visibleHeight = height
+  if (viewWidth > 0 && viewHeight > 0) {
+    const scale = Math.max(viewWidth / width, viewHeight / height)
+    visibleWidth = Math.min(width, viewWidth / scale)
+    visibleHeight = Math.min(height, viewHeight / scale)
+  }
+  const areaWidth = visibleWidth * (1 - 2 * GUIDE_INSET)
+  const areaHeight = visibleHeight * (1 - 2 * GUIDE_INSET)
   return {
-    x: Math.round(width * READING_AREA.x),
-    y: Math.round(height * READING_AREA.y),
-    width: Math.max(1, Math.round(width * READING_AREA.width)),
-    height: Math.max(1, Math.round(height * READING_AREA.height)),
+    x: Math.round((width - areaWidth) / 2),
+    y: Math.round((height - areaHeight) / 2),
+    width: Math.max(1, Math.round(areaWidth)),
+    height: Math.max(1, Math.round(areaHeight)),
   }
 }
 
@@ -81,8 +95,18 @@ export class Camera {
     await video.play().catch(() => undefined)
     if (stale()) return 'superseded'
     const track = stream.getVideoTracks()[0]
-    const capabilities = (track?.getCapabilities?.() ?? {}) as { torch?: boolean }
+    const capabilities = (track?.getCapabilities?.() ?? {}) as {
+      torch?: boolean
+      focusMode?: string[]
+    }
     this.torchSupported = capabilities.torch === true
+    // Keep the card sharp as it comes closer; not every camera offers it.
+    if (capabilities.focusMode?.includes('continuous')) {
+      await track
+        ?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] })
+        .catch(() => undefined)
+      if (stale()) return 'superseded'
+    }
     const wakeLock = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null
     if (stale()) {
       wakeLock?.release().catch(() => undefined)
@@ -115,9 +139,12 @@ export class Camera {
     }
   }
 
-  /** One tick per frame; an error in a tick is reported once and the loop keeps going. */
+  /**
+   * One tick per new video frame (or every FRAME_MS where the browser cannot tell); an error in a
+   * tick is reported once and the loop keeps going.
+   */
   #loop(generation: number, fire: FireState, reported: boolean): void {
-    setTimeout(() => {
+    this.#nextFrame(() => {
       if (generation !== this.#generation) return
       let next = fire
       try {
@@ -129,14 +156,27 @@ export class Camera {
         reported = true
       }
       this.#loop(generation, next, reported)
-    }, FRAME_MS)
+    })
+  }
+
+  #nextFrame(tick: () => void): void {
+    const { video } = this.#options
+    // A video with no new frames never calls back: stop() and a newer start() begin a new loop.
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      video.requestVideoFrameCallback(tick)
+    } else setTimeout(tick, FRAME_MS)
   }
 
   /** Grabs the reading area of the current video frame and decodes it. */
   #read(): string | null {
     const { video, isKnown } = this.#options
     if (video.readyState < 2 || video.videoWidth === 0) return null
-    const area = readingArea(video.videoWidth, video.videoHeight)
+    const area = readingArea(
+      video.videoWidth,
+      video.videoHeight,
+      video.clientWidth,
+      video.clientHeight,
+    )
     if (!this.#context) {
       this.#context = document
         .createElement('canvas')

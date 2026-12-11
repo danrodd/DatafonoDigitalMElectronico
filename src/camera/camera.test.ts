@@ -2,8 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Camera, cameraProblem, readingArea } from './camera'
 
 describe('readingArea', () => {
-  it('takes the central 84% x 76% of the frame', () => {
-    expect(readingArea(1280, 720)).toEqual({ x: 102, y: 86, width: 1075, height: 547 })
+  it('without a view size, takes the whole frame less the guide inset', () => {
+    expect(readingArea(1280, 720)).toEqual({ x: 51, y: 29, width: 1178, height: 662 })
+  })
+
+  it('reads only what a covering preview shows: a square view crops a wide frame', () => {
+    // 1280 x 720 shown in a 300 x 300 box: the visible part is the central 720 x 720.
+    expect(readingArea(1280, 720, 300, 300)).toEqual({ x: 309, y: 29, width: 662, height: 662 })
+  })
+
+  it('a wide view crops a tall frame top and bottom', () => {
+    // 720 x 1280 in a 400 x 200 box: the visible part is the central 720 x 360.
+    expect(readingArea(720, 1280, 400, 200)).toEqual({ x: 29, y: 474, width: 662, height: 331 })
   })
 
   it('never returns an empty area for a tiny frame', () => {

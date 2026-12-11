@@ -79,6 +79,14 @@ describe('sound', () => {
     expect(FakeContext.last?.oscillators).toBe(3)
   })
 
+  it('has a short click for pressing a button', async () => {
+    const { play, unlock } = await loadSound()
+    unlock()
+    if (FakeContext.last) FakeContext.last.state = 'running'
+    play('press')
+    expect(FakeContext.last?.oscillators).toBe(2)
+  })
+
   it('never throws when audio is broken', async () => {
     const { play, unlock } = await loadSound()
     FakeContext.failOnCreate = true

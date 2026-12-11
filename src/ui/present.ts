@@ -26,7 +26,7 @@ import type { BlockReason } from './controls'
 
 type MsgKey = keyof typeof es
 /** `beep` is the card-read blip; `join` the chime of a player registering their Bank card. */
-export type Sound = 'beep' | 'ok' | 'cash' | 'error' | 'fanfare' | 'tick' | 'join'
+export type Sound = 'beep' | 'ok' | 'cash' | 'error' | 'fanfare' | 'tick' | 'join' | 'press'
 
 // ---------- names and amounts ----------
 

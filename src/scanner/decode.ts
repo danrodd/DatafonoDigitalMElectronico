@@ -23,6 +23,8 @@ const MIN_BAR_HEIGHT = 12
 const MIN_BAR_WIDTH = 3
 const MIN_BAR_ASPECT = 1.3
 const MIN_BAR_FILL = 0.5
+/** Smaller blobs can be neither a bar (fill > 0.5 of at least 3 x 12) nor a lean sample. */
+const MIN_BLOB_PIXELS = Math.min(MIN_BAR_FILL * MIN_BAR_WIDTH * MIN_BAR_HEIGHT, 40)
 // Step 3: marker and its neighbours.
 const MARKER_ASPECT = [0.3, 0.75] as const
 const NEIGHBOUR_HEIGHT = 0.22
@@ -343,15 +345,18 @@ function verify(
  * between Otsu's and the mean of the light side (`worn`).
  */
 function thresholdLevels(gray: Uint8Array): { ink: number; worn: number } {
-  const otsu = otsuLevel(gray)
+  // Everything comes from the histogram: two passes over 256 bins instead of over every pixel.
+  const hist = new Float64Array(256)
+  for (let i = 0; i < gray.length; i++) hist[gray[i]]++
+  const otsu = otsuLevel(hist, gray.length)
   let darkSum = 0
   let darkCount = 0
   let lightSum = 0
-  for (const v of gray) {
+  for (let v = 0; v < 256; v++) {
     if (v < otsu) {
-      darkSum += v
-      darkCount++
-    } else lightSum += v
+      darkSum += v * hist[v]
+      darkCount += hist[v]
+    } else lightSum += v * hist[v]
   }
   const lightCount = gray.length - darkCount
   const darkMean = darkCount ? darkSum / darkCount : otsu
@@ -371,9 +376,7 @@ function binarize(plane: Plane, level: number): Binary {
   return { plane, dark, labels, blobs }
 }
 
-function otsuLevel(gray: Uint8Array): number {
-  const hist = new Float64Array(256)
-  for (const v of gray) hist[v]++
+function otsuLevel(hist: Float64Array, pixels: number): number {
   let total = 0
   for (let i = 0; i < 256; i++) total += i * hist[i]
   let below = 0
@@ -383,7 +386,7 @@ function otsuLevel(gray: Uint8Array): number {
   for (let i = 0; i < 256; i++) {
     below += hist[i]
     if (!below) continue
-    const above = gray.length - below
+    const above = pixels - below
     if (!above) break
     belowSum += i * hist[i]
     const diff = belowSum / below - (total - belowSum) / above
@@ -405,9 +408,10 @@ function findBlobs(
   const labels = new Int32Array(dark.length)
   const stack = new Int32Array(dark.length)
   const blobs: Blob[] = []
+  let nextId = 0
   for (let start = 0; start < dark.length; start++) {
     if (!dark[start] || labels[start]) continue
-    const id = blobs.length + 1
+    const id = ++nextId
     let top = 0
     stack[top++] = start
     labels[start] = id
@@ -435,17 +439,26 @@ function findBlobs(
       if (x > x1) x1 = x
       if (y < y0) y0 = y
       if (y > y1) y1 = y
-      const push = (q: number) => {
-        if (dark[q] && !labels[q]) {
-          labels[q] = id
-          stack[top++] = q
-        }
+      // Neighbours inline (no closure per pixel: this loop is the decoder's hot path).
+      if (x > 0 && dark[p - 1] && !labels[p - 1]) {
+        labels[p - 1] = id
+        stack[top++] = p - 1
       }
-      if (x > 0) push(p - 1)
-      if (x < width - 1) push(p + 1)
-      if (y > 0) push(p - width)
-      if (y < height - 1) push(p + width)
+      if (x < width - 1 && dark[p + 1] && !labels[p + 1]) {
+        labels[p + 1] = id
+        stack[top++] = p + 1
+      }
+      if (y > 0 && dark[p - width] && !labels[p - width]) {
+        labels[p - width] = id
+        stack[top++] = p - width
+      }
+      if (y < height - 1 && dark[p + width] && !labels[p + width]) {
+        labels[p + width] = id
+        stack[top++] = p + width
+      }
     }
+    // Specks keep their label (ids stay unique) but are not listed.
+    if (n < MIN_BLOB_PIXELS) continue
     const w = x1 - x0 + 1
     const h = y1 - y0 + 1
     const mx = sx / n

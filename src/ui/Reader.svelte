@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Card slot: camera preview behind a ribbed reader window with the reading frame and an LED
+  // Card slot: camera preview filling the slot, with the reading frame and an LED
   // (red blinking while reading, blue flash after a read, off with the camera off), plus on/off,
   // flip, torch and clear messages when the camera cannot run (manual cards keep it playable).
   import { onMount } from 'svelte'
-  import { Camera, type CameraProblem, READING_AREA } from '../camera/camera'
+  import { Camera, type CameraProblem, GUIDE_INSET } from '../camera/camera'
   import { t } from '../i18n'
   import { cardName } from './present'
   import { store } from './store.svelte'
@@ -20,7 +20,6 @@
   let status = $state<'off' | 'starting' | 'on' | CameraProblem>('off')
   let torch = $state(false)
   let torchSupported = $state(false)
-  let ratio = $state(16 / 9)
   let read = $state<string | null>(null)
   let hits = $state(0)
   let readTimer: ReturnType<typeof setTimeout> | undefined
@@ -34,7 +33,8 @@
       : null,
   )
   const led = $derived(read ? 'ok' : live ? 'reading' : 'off')
-  const area = `left:${READING_AREA.x * 100}%;top:${READING_AREA.y * 100}%;width:${READING_AREA.width * 100}%;height:${READING_AREA.height * 100}%`
+  /** The guide frame marks the reading area: the visible picture less the guide inset. */
+  const area = `inset:${GUIDE_INSET * 100}%`
 
   async function start() {
     if (!camera) return
@@ -103,12 +103,7 @@
 
 <section class="slot {led}">
   <div class="cam">
-    <div
-      class="view"
-      style:aspect-ratio={ratio}
-      style:width="min(100%, calc(100cqh * {ratio}))"
-      hidden={!live}
-    >
+    <div class="view" hidden={!live}>
       <!-- svelte-ignore a11y_media_has_caption -->
       <video
         bind:this={video}
@@ -116,9 +111,6 @@
         playsinline
         muted
         aria-label={t('camera.video')}
-        onloadedmetadata={() => {
-          if (video.videoWidth && video.videoHeight) ratio = video.videoWidth / video.videoHeight
-        }}
       ></video>
       {#key hits}
         <span class="guide" class:hit={hits > 0} style={area}></span>
@@ -141,7 +133,6 @@
       </button>
     {/if}
   </div>
-  <div class="grill" aria-hidden="true"></div>
   <span class="led" aria-hidden="true"></span>
 
   {#if live}
@@ -219,22 +210,22 @@
 
   .cam {
     position: absolute;
-    inset: 10px;
+    inset: 6px;
     display: grid;
     place-items: center;
     overflow: hidden;
     border-radius: 12px;
     background: radial-gradient(90% 80% at 50% 100%, #2a2c33, #121317 70%);
-    container-type: size;
   }
 
   .off .cam {
     background: #0f1013;
   }
 
+  /* the preview covers the whole slot; the camera reads only what is shown (camera.ts) */
   .view {
-    position: relative;
-    max-height: 100%;
+    position: absolute;
+    inset: 0;
   }
 
   .view[hidden] {
@@ -245,20 +236,11 @@
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
   }
 
   .mirror {
     transform: scaleX(-1);
-  }
-
-  /* the reader's ribbed window, faint over the camera */
-  .grill {
-    position: absolute;
-    inset: 10px;
-    border-radius: 12px;
-    pointer-events: none;
-    background: repeating-linear-gradient(90deg, transparent 0 22px, rgb(0 0 0 / 35%) 22px 24px);
   }
 
   .guide {

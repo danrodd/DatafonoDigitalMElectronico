@@ -13,6 +13,11 @@
   let sheetOpen = $state(false)
   let sheetTab = $state<Tab>('log')
 
+  function pressed(event: PointerEvent) {
+    const target = event.target as Element | null
+    if (target?.closest?.('button:not(:disabled)')) store.pressSound()
+  }
+
   function openSheet(tab: Tab) {
     sheetTab = tab
     sheetOpen = true
@@ -21,7 +26,14 @@
 
 <!-- Audio may only start from a user gesture; every tap or key (re)unlocks it. -->
 <!-- Browsers grant audio on pointerup/click/touchend (not pointerdown on touch screens). -->
-<svelte:window onpointerup={unlock} onclick={unlock} ontouchend={unlock} onkeydown={unlock} />
+<!-- Every on-screen button clicks when pressed down, like a real key. -->
+<svelte:window
+  onpointerup={unlock}
+  onclick={unlock}
+  ontouchend={unlock}
+  onkeydown={unlock}
+  onpointerdown={pressed}
+/>
 
 <div class="stage">
   <div class="device">
@@ -84,7 +96,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
     height: 100%;
     padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
       max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -150,8 +162,8 @@
 
   /* moulded well around the LCD */
   .well {
-    flex: 1.35 1 0;
-    min-height: 250px;
+    flex: 1 1 0;
+    min-height: 240px;
     padding: 10px;
     border-radius: 24px;
     background: linear-gradient(180deg, #050506, #17181c);
@@ -160,9 +172,10 @@
       0 1px 0 rgb(255 255 255 / 10%);
   }
 
+  /* the camera gets the most room: on a phone the card is held up to it */
   .reader {
-    flex: 1 1 0;
-    min-height: 130px;
+    flex: 1.5 1 0;
+    min-height: 180px;
   }
 
   .side {

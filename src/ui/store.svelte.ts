@@ -171,6 +171,11 @@ class Store {
     }
   }
 
+  /** Click of any on-screen button, so every press is heard (respects the sound setting). */
+  pressSound(): void {
+    this.#sound('press')
+  }
+
   openMenu(): void {
     this.pick = MENU_KEYS.find((k) => keyBlock(this.game, k) === null) ?? MENU_KEYS[0]
     this.menu = true
