@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Scoreboard tiles: join/leave in setup, balances, Jail tile buttons and deed surrender.
+  // Scoreboard tiles: join/leave in setup, balances, Jail tile buttons, deed surrender and the
+  // deeds each player owns (group colour, level and current rent).
   import type { CardId } from '../domain/cards'
-  import { ownedBy } from '../domain/state'
+  import { ownedBy, rentDue } from '../domain/state'
   import { t } from '../i18n'
   import { jailTileBlock } from './controls'
   import { money, playerName, propertyName } from './present'
@@ -76,6 +77,30 @@
             {/if}
           </div>
         {/if}
+        {#if !p.bankrupt}
+          {@const deeds = ownedBy(game, i)}
+          <section class="deeds" aria-label={t('player.deeds', { count: deeds.length })}>
+            <h4>{t('player.deeds', { count: deeds.length })}</h4>
+            {#if deeds.length === 0}
+              <p class="none">{t('player.noDeeds')}</p>
+            {:else}
+              <ul>
+                {#each deeds as k (k)}
+                  {@const level = game.properties[k].level}
+                  <li style:--g="var(--g-{game.deeds[k].group})">
+                    <span class="deed">{propertyName(k)}</span>
+                    <span class="level">
+                      {t('player.deedLevel', {
+                        level,
+                        rent: money(rentDue(game, k)),
+                      })}
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        {/if}
       </article>
     {/if}
   {/each}
@@ -103,6 +128,52 @@
     color: var(--ink);
     text-align: left;
     transition: box-shadow 0.15s;
+  }
+
+  .deeds {
+    margin-top: 0.2rem;
+    padding-top: 0.35rem;
+    border-top: 1px dashed var(--paper-3);
+  }
+
+  .deeds h4 {
+    margin: 0 0 0.25rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .deeds ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .deeds li {
+    display: flex;
+    flex-direction: column;
+    padding: 0.15rem 0 0.15rem 0.45rem;
+    border-left: 5px solid var(--g);
+    line-height: 1.2;
+  }
+
+  .deed {
+    overflow: hidden;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .level,
+  .none {
+    margin: 0;
+    font-size: 0.75rem;
+    opacity: 0.75;
   }
 
   .tile.lit {

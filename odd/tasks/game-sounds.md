@@ -24,7 +24,10 @@ Route: direct inline (user: no sub-agents). TDD off; runner `pnpm test`.
 - [x] T2 Outcome -> cue sequence and roll timing (present.ts cuePlan), corner keys play go/jail/location.
 - [x] T3 Roll.svelte: balances count to the new value at rollAt (+stagger per row on game start); delta pops. Checked in Chrome: rows roll 0 -> 1.500, second row later.
 - [x] T4 public/sounds/*.mp3 (132 KB, ~1 s each, loudness-normalized), CREDITS.md. Go stays synthesized.
-- [ ] T5 Phone test (user).
+- [x] T5a Feedback 1 (user): cues ~1.5 s (VEHICLE/CORNER 1500 ms, stagger 1000, roll 1200), build sound on rent raise, bigger delta badge. Commit ffd8733.
+- [x] T5b Sheet slowness: reader paused while a sheet is open, reading capped to ~50% of the main thread, backdrop blur removed. Commit ffd8733.
+- [x] T5c Players tab lists each player's deeds (group colour, level, current rent).
+- [ ] T6 Phone test (user).
 
 ## Checks
 
