@@ -133,3 +133,14 @@ describe('parity: colour set bonus (+2 single owner, +1 split, once per group)',
     expect(result.state.properties[1].level).toBe(3)
   })
 })
+
+describe('shown and charged rent agree', () => {
+  it.each([1, 2, 3, 4, 5])('charges rentDue at level %i, with and without marathon', (level) => {
+    for (const marathon of [0, 2]) {
+      const state = { ...own(playing(2), 0, 2, level), marathon }
+      const due = rentDue(state, 2)
+      const paid = scanAll(state, 'P3', 'B2').events.find((e) => e.type === 'paid')
+      expect(paid).toMatchObject({ amount: due })
+    }
+  })
+})

@@ -67,3 +67,39 @@ describe('parity: auction with +20/+100, no-bid exit, winner payment (countdown 
     expect(scanCard(state, 'B3').state.properties[2].owner).toBe(2)
   })
 })
+
+describe('auction is not lost on a stray scan', () => {
+  it('refuses a Bank card while the auction is running and keeps the bids', () => {
+    const state = pressKey(auctionOnP3(), 'bid100').state
+    const result = scanCard(state, 'B1')
+    expect(result.events).toEqual([{ type: 'refused', reason: 'auctionInProgress' }])
+    expect(result.state).toBe(state)
+  })
+
+  it('refuses a deed while the auction is running or won but unpaid', () => {
+    const running = pressKey(auctionOnP3(), 'bid20').state
+    const won = closeAuction(running).state
+    for (const state of [running, won]) {
+      const result = scanCard(state, 'P5')
+      expect(result.events).toEqual([{ type: 'refused', reason: 'auctionInProgress' }])
+      expect(result.state).toBe(state)
+    }
+  })
+
+  it('refuses an Event card while the auction is running or won but unpaid', () => {
+    const running = pressKey(auctionOnP3(), 'bid20').state
+    const won = closeAuction(running).state
+    for (const state of [running, won]) {
+      const result = scanCard(state, 'E1')
+      expect(result.events).toEqual([{ type: 'refused', reason: 'auctionInProgress' }])
+      expect(result.state).toBe(state)
+    }
+  })
+
+  it('a winner without funds keeps the sale pending for another Bank card', () => {
+    const won = withCash(closeAuction(pressKey(auctionOnP3(), 'bid100').state).state, 0, 50)
+    const refused = scanCard(won, 'B1')
+    expect(refused.state.pending).toEqual({ kind: 'auctionWon', property: 2, bid: 100 })
+    expect(scanCard(refused.state, 'B2').state.properties[2].owner).toBe(1)
+  })
+})

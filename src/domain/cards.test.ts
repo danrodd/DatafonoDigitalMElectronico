@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { CardId } from './cards'
 import {
   ALL_CARDS,
   applyCodeFix,
@@ -114,5 +115,23 @@ describe('events (Appendix C)', () => {
       'groupUp',
       'sideUp',
     ])
+  })
+})
+
+describe('untrusted codes', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    'returns null for the inherited name %s',
+    (code) => {
+      expect(cardFromCode(code)).toBeNull()
+      expect(cardFromCode(code, {})).toBeNull()
+    },
+  )
+
+  it('ignores a fix for an unknown code or a non-event target', () => {
+    expect(applyCodeFix({}, '.....', 'E2')).toEqual({})
+    expect(applyCodeFix({}, 'constructor', 'E2')).toEqual({})
+    expect(applyCodeFix({}, 'L.LLL', 'B1')).toEqual({})
+    expect(applyCodeFix({}, 'L.LLL', 'E99' as CardId)).toEqual({})
+    expect(applyCodeFix({}, '..R.R', 'E2')).toEqual({})
   })
 })

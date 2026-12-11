@@ -8,6 +8,7 @@ import {
   type PropertyIndex,
   type RefusalReason,
   record,
+  rentDue,
   snapshot,
   type Tx,
 } from './state'
@@ -79,7 +80,7 @@ export function bankOnProperty(
     return
   }
   const marathon = s.marathon > 0
-  const amount = s.deeds[property].rents[marathon ? 0 : prop.level - 1]
+  const amount = rentDue(s, property)
   const reason = { kind: 'rent', property, marathon } as const
   s.undo = snapshot(s, { type: 'paid', from: player, to: owner, amount, reason })
   if (marathon) s.marathon -= 1

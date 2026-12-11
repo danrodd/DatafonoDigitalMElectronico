@@ -100,16 +100,20 @@ export const ALL_CARDS: readonly CardId[] = Object.values(CARD_CODES)
 export type CodeFixes = Record<string, CardId>
 
 export function cardFromCode(code: string, fixes: CodeFixes = {}): CardId | null {
-  return fixes[code] ?? CARD_CODES[code] ?? null
+  if (Object.hasOwn(fixes, code)) return fixes[code]
+  return Object.hasOwn(CARD_CODES, code) ? CARD_CODES[code] : null
 }
 
 /** The scanned code belongs to `eventId`: swap it with the code that currently maps there. */
 export function applyCodeFix(fixes: CodeFixes, code: string, eventId: CardId): CodeFixes {
+  const oldId = cardFromCode(code, fixes)
+  if (!oldId?.startsWith('E') || !eventId.startsWith('E') || !ALL_CARDS.includes(eventId)) {
+    return fixes
+  }
   const table: Record<string, CardId> = { ...CARD_CODES, ...fixes }
-  const oldId = table[code]
   const other = Object.keys(table).find((c) => table[c] === eventId)
   const next = { ...fixes, [code]: eventId }
-  if (other !== undefined && other !== code && oldId !== undefined) next[other] = oldId
+  if (other !== undefined && other !== code) next[other] = oldId
   return next
 }
 

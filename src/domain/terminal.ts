@@ -1,6 +1,6 @@
 // Terminal inputs: card scans, keys and scoreboard buttons. This is the public entry point
 // the UI calls; each function returns a Result (new state, events, house moves).
-import { type CardId, parseCard } from './cards'
+import { ALL_CARDS, type CardId, parseCard } from './cards'
 import {
   BID_LARGE,
   BID_SMALL,
@@ -15,6 +15,7 @@ import { eventBank, eventDeed, startEvent } from './events'
 import { queuePayment, runQueue, surrenderProperty } from './payments'
 import { bankOnProperty, buy } from './properties'
 import {
+  activePlayers,
   createGame,
   type EventIndex,
   type GameState,
@@ -49,6 +50,7 @@ export function startGame(state: GameState): Result {
 /** Back to setup with the same players joined (deeds kept). */
 export function newGameSamePlayers(state: GameState): Result {
   return transact(state, (tx) => {
+    if (state.phase !== 'over') return 'gameNotOver'
     const fresh = createGame(state.deeds)
     fresh.players.forEach((p, i) => {
       p.joined = state.players[i].joined
@@ -59,6 +61,7 @@ export function newGameSamePlayers(state: GameState): Result {
 }
 
 export function scanCard(state: GameState, id: CardId): Result {
+  if (!ALL_CARDS.includes(id)) return transact(state, () => 'unknownCard')
   const card = parseCard(id)
   if (card.kind === 'bank') return scanBank(state, card.player)
   if (card.kind === 'deed') return scanDeed(state, card.property)
@@ -69,6 +72,8 @@ function scanEvent(state: GameState, event: EventIndex): Result {
   return transact(state, (tx) => {
     const refusal = notPlaying(tx.s) ?? (tx.s.debt ? 'debtOpen' : undefined)
     if (refusal) return refusal
+    const { kind } = tx.s.pending
+    if (kind === 'auction' || kind === 'auctionWon') return 'auctionInProgress'
     startEvent(tx, event)
   })
 }
@@ -86,13 +91,12 @@ function notPlaying(s: GameState): RefusalReason | undefined {
 export function pressKey(state: GameState, key: Key): Result {
   return transact(state, (tx) => {
     const { s } = tx
-    if (key === 'exit') {
-      s.pending = { kind: 'idle' }
-      return
-    }
     const refusal = notPlaying(s) ?? (s.debt ? 'debtOpen' : undefined)
     if (refusal) return refusal
     switch (key) {
+      case 'exit':
+        s.pending = { kind: 'idle' }
+        return
       case 'go':
         s.pending = { kind: 'go' }
         return
@@ -172,9 +176,12 @@ function scanBank(state: GameState, player: PlayerIndex): Result {
       case 'go':
         return passGo(tx, player)
       case 'jailExit':
+        if (pending.player !== null && pending.player !== player) return 'waitingForOtherPlayer'
         return exitJail(tx, player)
       case 'location':
         return payLocation(tx, player)
+      case 'auction':
+        return 'auctionInProgress'
       case 'auctionWon':
         return buy(tx, player, pending.property, pending.bid, true)
       case 'event':
@@ -231,6 +238,7 @@ function scanDeed(state: GameState, property: PropertyIndex): Result {
     if (s.debt) return surrenderProperty(tx, property)
     const pending = s.pending
     if (pending.kind === 'event') return eventDeed(tx, property)
+    if (pending.kind === 'auction' || pending.kind === 'auctionWon') return 'auctionInProgress'
     if (pending.kind === 'moveDeed') {
       s.pending = { kind: 'moveProperty', player: pending.player, property }
     } else {
@@ -242,9 +250,16 @@ function scanDeed(state: GameState, property: PropertyIndex): Result {
 
 // ---------- Jail tile (scoreboard buttons) ----------
 
+/** Jail tile buttons share the debt guard (§4.10) and only apply to players still in the game. */
+function jailTileRefusal(s: GameState, player: PlayerIndex): RefusalReason | undefined {
+  const refusal = notPlaying(s) ?? (s.debt ? 'debtOpen' : undefined)
+  if (refusal) return refusal
+  if (!activePlayers(s).includes(player)) return 'notInGame'
+}
+
 export function sendToJail(state: GameState, player: PlayerIndex): Result {
   return transact(state, (tx) => {
-    const refusal = notPlaying(tx.s)
+    const refusal = jailTileRefusal(tx.s, player)
     if (refusal) return refusal
     const p = tx.s.players[player]
     p.inJail = true
@@ -257,7 +272,7 @@ export function sendToJail(state: GameState, player: PlayerIndex): Result {
 export function missDoubles(state: GameState, player: PlayerIndex): Result {
   return transact(state, (tx) => {
     const { s } = tx
-    const refusal = notPlaying(s)
+    const refusal = jailTileRefusal(s, player)
     if (refusal) return refusal
     const p = s.players[player]
     if (!p.inJail) return 'notInJail'
@@ -269,7 +284,7 @@ export function missDoubles(state: GameState, player: PlayerIndex): Result {
 
 export function releaseOnDoubles(state: GameState, player: PlayerIndex): Result {
   return transact(state, (tx) => {
-    const refusal = notPlaying(tx.s)
+    const refusal = jailTileRefusal(tx.s, player)
     if (refusal) return refusal
     const p = tx.s.players[player]
     if (!p.inJail) return 'notInJail'
@@ -281,7 +296,11 @@ export function releaseOnDoubles(state: GameState, player: PlayerIndex): Result 
 
 // ---------- undo (the UI asks for confirmation before calling this) ----------
 
-/** Restores the single snapshot: players, properties, colour bonuses and marathon counter. */
+/**
+ * Restores the single snapshot: players, properties, colour bonuses and marathon counter.
+ * Jail tile actions do not clear the snapshot (§4.12), so each player's current Jail state
+ * is kept, except for the payer of an undone Jail exit.
+ */
 export function undo(state: GameState): Result {
   return transact(state, (tx) => {
     const { s } = tx
@@ -289,7 +308,14 @@ export function undo(state: GameState): Result {
     if (refusal) return refusal
     const snap = s.undo
     if (!snap || s.debt) return 'nothingToUndo'
-    s.players = snap.players
+    const { action } = snap
+    const jailExitPayer =
+      action.type === 'paid' && action.reason.kind === 'jailExit' ? action.from : null
+    s.players = snap.players.map((p, i) =>
+      i === jailExitPayer
+        ? p
+        : { ...p, inJail: s.players[i].inJail, jailTries: s.players[i].jailTries },
+    )
     s.properties = snap.properties
     s.bonusGiven = snap.bonusGiven
     s.marathon = snap.marathon

@@ -1,7 +1,7 @@
 // Game state: one plain, serializable object. Every operation takes a state and
 // returns a new state plus what happened (events) and which houses to move.
 import { DEEDS, type Deed, type EventType, type Group } from './cards'
-import { LOG_SIZE, MAX_LEVEL, MIN_LEVEL } from './constants'
+import { LOG_SIZE, MAX_LEVEL, MIN_LEVEL, PLAYER_COUNT } from './constants'
 
 export type Phase = 'setup' | 'play' | 'over'
 /** 0..3; the player's token is Bank card B{index+1}. */
@@ -82,6 +82,9 @@ export type RefusalReason =
   | 'needsNoCard'
   | 'propertyNotOwned'
   | 'needsOtherOwner'
+  | 'auctionInProgress'
+  | 'gameNotOver'
+  | 'unknownCard'
 
 export type HouseMove = {
   property: PropertyIndex
@@ -203,8 +206,6 @@ export type GameState = {
 }
 
 export type Result = { state: GameState; events: GameEvent[]; houseMoves: HouseMove[] }
-
-const PLAYER_COUNT = 4
 
 export function createGame(deeds: readonly Deed[] = DEEDS): GameState {
   return {

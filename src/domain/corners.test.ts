@@ -144,3 +144,54 @@ describe('parity: Jail tile — send, failed tries, 3rd try prompt, doubles rele
     ])
   })
 })
+
+describe('Jail tile guards', () => {
+  const thirdTry = () => {
+    let state = sendToJail(playing(2), 0).state
+    for (let i = 0; i < 3; i++) state = missDoubles(state, 0).state
+    return state
+  }
+
+  it('after the 3rd failed try only that player may pay the exit fee', () => {
+    const state = thirdTry()
+    state.players[1].inJail = true
+    const result = scanCard(state, 'B2')
+    expect(result.events).toEqual([{ type: 'refused', reason: 'waitingForOtherPlayer' }])
+    expect(result.state).toBe(state)
+  })
+
+  it.each([
+    ['sendToJail', sendToJail],
+    ['missDoubles', missDoubles],
+    ['releaseOnDoubles', releaseOnDoubles],
+  ])('%s is refused while a debt is open', (_name, act) => {
+    let state = own(withCash(playing(2), 1, 30), 1, 0)
+    state = sendToJail(state, 0).state
+    state = scanCard(pressKey(sendToJail(state, 1).state, 'jail').state, 'B2').state
+    expect(state.debt).not.toBeNull()
+    const result = act(state, 0)
+    expect(result.events).toEqual([{ type: 'refused', reason: 'debtOpen' }])
+    expect(result.state).toBe(state)
+  })
+
+  it.each([
+    ['sendToJail', sendToJail],
+    ['missDoubles', missDoubles],
+    ['releaseOnDoubles', releaseOnDoubles],
+  ])('%s refuses a player out of range, not joined or bankrupt', (_name, act) => {
+    const state = playing(2)
+    state.players[1].bankrupt = true
+    for (const player of [-1, 2, 4, 1.5]) {
+      expect(act(state, player).events).toEqual([{ type: 'refused', reason: 'notInGame' }])
+    }
+    expect(act(state, 1).events).toEqual([{ type: 'refused', reason: 'notInGame' }])
+  })
+
+  it('the exit key is refused while a debt is open', () => {
+    let state = own(withCash(playing(2), 1, 30), 1, 0)
+    state = scanCard(pressKey(sendToJail(state, 1).state, 'jail').state, 'B2').state
+    const result = pressKey(state, 'exit')
+    expect(result.events).toEqual([{ type: 'refused', reason: 'debtOpen' }])
+    expect(result.state).toBe(state)
+  })
+})

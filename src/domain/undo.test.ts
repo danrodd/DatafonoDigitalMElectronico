@@ -94,3 +94,18 @@ describe('parity: log (80), newest first', () => {
     expect(state.log[0]).toEqual({ type: 'passedGo', player: 0, amount: 200 })
   })
 })
+
+describe('undo does not silently revert later Jail tile actions', () => {
+  it('keeps a player sent to Jail after the snapshot', () => {
+    const paid = scanCard(pressKey(playing(2), 'go').state, 'B1').state
+    const jailed = sendToJail(paid, 1).state
+    const result = undo(jailed)
+    expect(result.state.players[0].cash).toBe(START_MONEY)
+    expect(result.state.players[1]).toMatchObject({ inJail: true, jailTries: 0 })
+  })
+
+  it('still puts the payer back in Jail when undoing a Jail exit', () => {
+    const state = scanCard(pressKey(sendToJail(playing(2), 0).state, 'jail').state, 'B1').state
+    expect(undo(state).state.players[0]).toMatchObject({ inJail: true, cash: START_MONEY })
+  })
+})

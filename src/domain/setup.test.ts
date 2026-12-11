@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { START_MONEY } from './constants'
+import type { CardId } from './cards'
+import { PLAYER_COUNT, START_MONEY } from './constants'
 import { createGame } from './state'
 import { newGameSamePlayers, scanCard, startGame } from './terminal'
 import { playing } from './testing'
@@ -63,5 +64,32 @@ describe('parity: join/leave by Bank card, ≥ 2 players, M1,500 start', () => {
   it('is plain serializable data', () => {
     const state = playing(2)
     expect(JSON.parse(JSON.stringify(state))).toEqual(state)
+  })
+})
+
+describe('new game with the same players (§4.3)', () => {
+  it.each(['setup', 'play'] as const)('is refused in the %s phase', (phase) => {
+    const state = { ...playing(2), phase }
+    const result = newGameSamePlayers(state)
+    expect(result.events).toEqual([{ type: 'refused', reason: 'gameNotOver' }])
+    expect(result.state).toBe(state)
+  })
+})
+
+describe('unknown card ids', () => {
+  it.each(['B0', 'B5', 'B9', 'P0', 'P23', 'P99', 'E0', 'E24', 'E99', 'P01', 'Bx', 'X1'])(
+    'refuses %s without throwing',
+    (id) => {
+      const state = playing(2)
+      const result = scanCard(state, id as CardId)
+      expect(result.events).toEqual([{ type: 'refused', reason: 'unknownCard' }])
+      expect(result.state).toBe(state)
+    },
+  )
+})
+
+describe('constants', () => {
+  it('a new game has PLAYER_COUNT player slots', () => {
+    expect(createGame().players).toHaveLength(PLAYER_COUNT)
   })
 })

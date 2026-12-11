@@ -12,6 +12,7 @@ export const MIN_LEVEL = 1
 export const MAX_LEVEL = 5
 export const JAIL_MAX_TRIES = 3
 export const MIN_PLAYERS = 2
+export const PLAYER_COUNT = 4
 export const EVENT_BOTH_AMOUNT = 200
 export const EVENT_PER_PROPERTY_FEE = 50
 export const MARATHON_RENTS = 2
