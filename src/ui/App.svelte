@@ -24,7 +24,8 @@
 </script>
 
 <!-- Audio may only start from a user gesture; every tap or key (re)unlocks it. -->
-<svelte:window onpointerdown={unlock} onkeydown={unlock} />
+<!-- Browsers grant audio on pointerup/click/touchend (not pointerdown on touch screens). -->
+<svelte:window onpointerup={unlock} onclick={unlock} ontouchend={unlock} onkeydown={unlock} />
 
 <div class="app">
   <header class="top">

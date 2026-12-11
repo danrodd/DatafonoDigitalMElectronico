@@ -67,6 +67,20 @@ describe('startup', () => {
     const store = await loadStore()
     expect(store.game).toEqual(createGame())
   })
+
+  it('keeps valid settings and code fixes when only the game is broken', async () => {
+    const broken = { ...playing(2), pending: { kind: 'property' } } as unknown as GameState
+    const settings = { ...DEFAULT_SETTINGS, sound: false, camera: true }
+    const fixes = { 'L.LLL': 'E2' }
+    vi.doMock('./persist', async (original) => ({
+      ...(await original<typeof import('./persist')>()),
+      restore: () => ({ game: broken, fixes, settings }),
+    }))
+    const store = await loadStore()
+    expect(store.game).toEqual(createGame())
+    expect(store.settings).toEqual(settings)
+    expect(store.fixes).toEqual(fixes)
+  })
 })
 
 describe('sound', () => {

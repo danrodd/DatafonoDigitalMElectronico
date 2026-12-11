@@ -58,12 +58,19 @@ class Store {
   #clock: ReturnType<typeof setInterval> | undefined
 
   constructor() {
+    let saved: Saved | undefined
     try {
-      this.#load(restore(readStorage()))
+      saved = restore(readStorage())
+      this.#load(saved)
     } catch {
-      // A save that passed validation but still breaks the app: start fresh, never a broken screen.
+      // A save that passed validation but still breaks the app: start a fresh game, never a broken
+      // screen. Settings and code fixes are validated on their own, so keep them when they loaded.
       this.#stopClock()
-      this.#load({ game: createGame(), fixes: {}, settings: DEFAULT_SETTINGS })
+      this.#load({
+        game: createGame(),
+        fixes: saved?.fixes ?? {},
+        settings: saved?.settings ?? DEFAULT_SETTINGS,
+      })
     }
   }
 
