@@ -22,6 +22,7 @@ import {
   serialize,
 } from './persist'
 import {
+  type Cue,
   cashDeltas,
   outcome,
   propertyOf,
@@ -30,6 +31,11 @@ import {
   type Sound,
 } from './present'
 import { play } from './sound'
+
+/** The corner keys announce themselves: arrival at Go, chains at Jail, a flyby at Location. */
+const CORNER_SOUNDS = { go: 'go', jail: 'jail', location: 'location' } as const satisfies Partial<
+  Record<KeyId, Sound>
+>
 
 /** Gap between the scan beep and the outcome sound. */
 const SOUND_GAP_MS = 110
@@ -64,6 +70,7 @@ class Store {
   /** Last deed shown on screen, for the full card on wide screens. */
   lastProperty = $state<PropertyIndex | null>(null)
 
+  #cueTimers: ReturnType<typeof setTimeout>[] = []
   #timers: Record<
     'receipt' | 'balance' | 'toast' | 'deltas',
     ReturnType<typeof setTimeout> | undefined
@@ -123,8 +130,11 @@ class Store {
   press(key: KeyId): void {
     const block = keyBlock(this.game, key)
     if (block) this.#refuse(refusalMessage(block))
-    else if (key !== 'undo') this.#apply(terminal.pressKey(this.game, key))
-    else if (this.confirmUndo) this.undo()
+    else if (key !== 'undo') {
+      const corner = CORNER_SOUNDS[key as keyof typeof CORNER_SOUNDS]
+      if (this.#apply(terminal.pressKey(this.game, key)) && corner)
+        this.#cues([{ sound: corner, at: 0 }])
+    } else if (this.confirmUndo) this.undo()
     else this.confirmUndo = true
   }
 
@@ -238,6 +248,8 @@ class Store {
     this.#stopClock()
     this.#clearScreen()
     for (const timer of Object.values(this.#timers)) clearTimeout(timer)
+    for (const timer of this.#cueTimers) clearTimeout(timer)
+    this.#cueTimers = []
     this.toast = null
     this.lastEvent = null
     this.lastProperty = null
@@ -308,7 +320,7 @@ class Store {
     const out = outcome(result)
     if (out.toast) this.#showToast(out.toast)
     if (result.events[0]?.type === 'refused') {
-      if (out.sound) this.#sound(out.sound, soundDelay)
+      this.#cues(out.cues, soundDelay)
       return false
     }
     this.confirmUndo = false
@@ -317,7 +329,7 @@ class Store {
     clearTimeout(this.#timers.deltas)
     this.#timers.deltas = setTimeout(() => {
       this.deltas = []
-    }, RECEIPT_MS)
+    }, out.receipt?.ms ?? RECEIPT_MS)
     this.game = result.state
     this.#save()
     this.lastProperty = propertyOf(this.game) ?? out.receipt?.property ?? this.lastProperty
@@ -336,7 +348,7 @@ class Store {
     const types = result.events.map((e) => e.type)
     if (this.game.pending.kind !== 'auction') this.#stopClock()
     else if (types.includes('auctionStarted') || types.includes('bid')) this.#startClock()
-    if (out.sound) this.#sound(out.sound, soundDelay)
+    this.#cues(out.cues, soundDelay)
     return true
   }
 
@@ -359,6 +371,16 @@ class Store {
     this.confirmUndo = false
     this.menu = false
     this.deltas = []
+  }
+
+  /** Plays a sequence; a newer sequence cuts the rest of an older one short. */
+  #cues(cues: readonly Cue[], delay = 0): void {
+    for (const timer of this.#cueTimers) clearTimeout(timer)
+    this.#cueTimers = []
+    for (const { sound, at } of cues) {
+      if (delay + at <= 0) this.#sound(sound)
+      else this.#cueTimers.push(setTimeout(() => this.#sound(sound), delay + at))
+    }
   }
 
   #sound(sound: Sound, delay = 0): void {

@@ -6,6 +6,7 @@ import { own, playing, scanAll, withCash } from '../domain/testing'
 import type { BlockReason } from './controls'
 import {
   bankCardNumber,
+  CORNER_CUE_MS,
   cashDeltas,
   digits,
   eventLine,
@@ -15,7 +16,10 @@ import {
   outcome,
   prompt,
   propertyOf,
+  ROLL_MS,
   refusalMessage,
+  STAGGER_MS,
+  VEHICLE_CUE_MS,
   visibleLog,
 } from './present'
 
@@ -164,13 +168,16 @@ describe('outcome', () => {
       receipt: null,
       balance: null,
       toast: 'Está en la cárcel: no puede comprar',
-      sound: 'error',
+      cues: [{ sound: 'error', at: 0 }],
     })
   })
 
   it('builds a purchase receipt with the house to place', () => {
     const out = outcome(scanAll(playing(2), 'P3', 'B1'))
-    expect(out.sound).toBe('cash')
+    expect(out.cues).toEqual([
+      { sound: 'car', at: 0 },
+      { sound: 'pay', at: VEHICLE_CUE_MS },
+    ])
     expect(out.receipt).toEqual({
       title: 'Comprada',
       lines: ['Auto compra Avenida Oriental por M100'],
@@ -179,6 +186,8 @@ describe('outcome', () => {
       property: 2,
       amount: 100,
       ms: RECEIPT_MS,
+      rollAt: VEHICLE_CUE_MS,
+      stagger: 0,
     })
   })
 
@@ -225,7 +234,7 @@ describe('outcome', () => {
       receipt: null,
       balance: 1,
       toast: null,
-      sound: 'ok',
+      cues: [{ sound: 'ok', at: 0 }],
     })
   })
 
@@ -234,7 +243,7 @@ describe('outcome', () => {
       receipt: null,
       balance: null,
       toast: null,
-      sound: null,
+      cues: [],
     })
   })
 
@@ -247,7 +256,7 @@ describe('outcome', () => {
     const broke = withCash(own(own(playing(2), 1, 2, 5), 0, 0), 0, 0)
     const debt = scanAll(broke, 'P3', 'B1').state
     const out = outcome(surrender(debt, 0))
-    expect(out.sound).toBe('fanfare')
+    expect(out.cues).toEqual([{ sound: 'fanfare', at: 0 }])
     expect(out.receipt?.title).toBe('Entrega')
   })
 })
@@ -322,11 +331,52 @@ describe('prompt', () => {
   })
 })
 
-describe('join sound', () => {
-  it('plays the join chime when a Bank card registers a player, and nothing when one leaves', () => {
-    const joined = scanAll(createGame(), 'B1')
-    expect(outcome(joined).sound).toBe('join')
-    expect(outcome(scanAll(joined.state, 'B1')).sound).toBeNull()
+describe('cue sequences', () => {
+  it('plays the vehicle of the player a Bank card registers, and nothing when one leaves', () => {
+    const joined = scanAll(createGame(), 'B3')
+    expect(outcome(joined).cues).toEqual([{ sound: 'yacht', at: 0 }])
+    expect(outcome(scanAll(joined.state, 'B3')).cues).toEqual([])
+  })
+
+  it('counts the start money out player by player', () => {
+    const out = outcome(startGame(scanAll(createGame(), 'B1', 'B2', 'B4').state))
+    expect(out.cues).toEqual([
+      { sound: 'cashIn', at: 0 },
+      { sound: 'cashIn', at: STAGGER_MS },
+      { sound: 'cashIn', at: 2 * STAGGER_MS },
+    ])
+    expect(out.receipt).toMatchObject({ rollAt: 0, stagger: STAGGER_MS })
+  })
+
+  it('rent: the vehicle of the payer, then the money going out', () => {
+    const out = outcome(scanAll(own(playing(2), 1, 2, 2), 'P3', 'B1'))
+    expect(out.cues.map((c) => c.sound)).toEqual(['car', 'pay'])
+  })
+
+  it('Go: vehicle, arrival, then the money coming in, when the balances roll', () => {
+    const out = outcome(scanAll(pressKey(playing(2), 'go').state, 'B2'))
+    expect(out.cues).toEqual([
+      { sound: 'helicopter', at: 0 },
+      { sound: 'go', at: VEHICLE_CUE_MS },
+      { sound: 'cashIn', at: VEHICLE_CUE_MS + CORNER_CUE_MS },
+    ])
+    expect(out.receipt?.rollAt).toBe(VEHICLE_CUE_MS + CORNER_CUE_MS)
+  })
+
+  it('Jail: the vehicle of the jailed player, the gate opening, then the fee', () => {
+    const jailed = sendToJail(playing(2), 0).state
+    const out = outcome(scanAll(pressKey(jailed, 'jail').state, 'B1'))
+    expect(out.cues.map((c) => c.sound)).toEqual(['car', 'gate', 'pay'])
+  })
+
+  it('Location: vehicle, flyby, then the fee', () => {
+    const out = outcome(scanAll(pressKey(playing(2), 'location').state, 'B1'))
+    expect(out.cues.map((c) => c.sound)).toEqual(['car', 'location', 'pay'])
+  })
+
+  it('keeps the receipt up until every balance has rolled', () => {
+    const out = outcome(startGame(scanAll(createGame(), 'B1', 'B2', 'B3', 'B4').state))
+    expect(out.receipt?.ms).toBeGreaterThanOrEqual(3 * STAGGER_MS + ROLL_MS + 2000)
   })
 })
 

@@ -1,8 +1,20 @@
-// Short synthesized cues (PRD §4.13) with Web Audio: no audio files.
+// Sound cues (PRD §4.13) with Web Audio. Game moments use recordings from public/sounds/ when
+// they load; every cue also has a synthesized version, used for the UI cues and as the fallback
+// while a recording is missing, still loading or broken.
 import type { Sound } from './present'
 
-type Note = { freq: number; at: number; length: number; wave: OscillatorType; gain: number }
-type Step = [freq: number, length: number, wave?: OscillatorType, gain?: number]
+type Wave = OscillatorType | 'noise'
+/** One synthesized note. Noise is band-passed around `freq`; `to` glides the pitch or band. */
+type Note = {
+  freq: number
+  at: number
+  length: number
+  wave: Wave
+  gain: number
+  to?: number
+  q?: number
+}
+type Step = [freq: number, length: number, wave?: Wave, gain?: number]
 
 /** A run of notes, each starting at 90% of the previous one (the approved mockup's synth). */
 function seq(...steps: Step[]): Note[] {
@@ -14,25 +26,95 @@ function seq(...steps: Step[]): Note[] {
   })
 }
 
-const CUES: Record<Sound, Note[]> = {
-  join: seq([660, 0.09], [880, 0.09], [1320, 0.22, 'triangle', 0.1]),
-  beep: seq([1760, 0.07, 'square', 0.06]),
-  tick: seq([2100, 0.03, 'square', 0.05]),
-  // Key press: a soft plastic click (bright tap over a short low thump), quieter than any cue.
+/** `count` copies of a note, `every` seconds apart. */
+function repeat(count: number, every: number, note: Omit<Note, 'at'>, from = 0): Note[] {
+  return Array.from({ length: count }, (_, i) => ({ ...note, at: from + i * every }))
+}
+
+/** Synthesized cues. Game cues stay under ~1.1 s so a sequence never drags. */
+const SYNTH: Record<Sound, Note[]> = {
   press: [
     { freq: 1500, at: 0, length: 0.025, wave: 'triangle', gain: 0.05 },
     { freq: 190, at: 0, length: 0.05, wave: 'sine', gain: 0.09 },
   ],
+  beep: seq([1760, 0.07, 'square', 0.06]),
+  tick: seq([2100, 0.03, 'square', 0.05]),
   ok: seq([988, 0.08], [1319, 0.14]),
-  cash: seq([1047, 0.06], [1319, 0.06], [1568, 0.06], [2093, 0.2, 'triangle', 0.09]),
   error: seq([220, 0.18, 'sawtooth', 0.07], [180, 0.22, 'sawtooth', 0.07]),
   fanfare: [
     ...seq([523, 0.14], [659, 0.14], [784, 0.14], [1047, 0.5, 'triangle', 0.12]),
     { freq: 784, at: 0.378, length: 0.5, wave: 'sine', gain: 0.07 },
   ],
+  // Car horn: two blasts of a detuned major third.
+  car: [
+    ...repeat(2, 0.26, { freq: 370, length: 0.2, wave: 'square', gain: 0.06 }),
+    ...repeat(2, 0.26, { freq: 466, length: 0.2, wave: 'square', gain: 0.05 }),
+  ],
+  // Helicopter: low noise chopped by the rotor.
+  helicopter: repeat(13, 0.075, { freq: 260, length: 0.06, wave: 'noise', gain: 0.5, q: 1.2 }),
+  // Yacht: one long, low horn.
+  yacht: [
+    { freq: 110, at: 0, length: 0.95, wave: 'sawtooth', gain: 0.07 },
+    { freq: 165, at: 0, length: 0.95, wave: 'sawtooth', gain: 0.04 },
+  ],
+  // Plane: a jet rising and passing.
+  plane: [{ freq: 300, to: 1400, at: 0, length: 1, wave: 'noise', gain: 0.5, q: 2 }],
+  // Cash in: a bill counter running, then a bell.
+  cashIn: [
+    ...repeat(8, 0.045, { freq: 3200, length: 0.03, wave: 'noise', gain: 0.35, q: 3 }),
+    { freq: 2093, at: 0.38, length: 0.3, wave: 'triangle', gain: 0.08 },
+  ],
+  // Money out: register keys, then "ka-ching".
+  pay: [
+    ...repeat(2, 0.07, { freq: 2600, length: 0.03, wave: 'noise', gain: 0.35, q: 4 }),
+    { freq: 1568, at: 0.16, length: 0.12, wave: 'triangle', gain: 0.09 },
+    { freq: 2093, at: 0.24, length: 0.35, wave: 'triangle', gain: 0.09 },
+  ],
+  // Go: arrival chime.
+  go: seq([523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.4, 'triangle', 0.1]),
+  // Jail: chains rattling.
+  jail: [0, 0.09, 0.15, 0.27, 0.34, 0.46].map((at, i) => ({
+    freq: 2400 + (i % 3) * 700,
+    at,
+    length: 0.07,
+    wave: 'noise' as const,
+    gain: 0.45,
+    q: 6,
+  })),
+  // Gate: a creak, then the latch.
+  gate: [
+    { freq: 320, to: 170, at: 0, length: 0.55, wave: 'sawtooth', gain: 0.04 },
+    { freq: 1800, at: 0.6, length: 0.12, wave: 'noise', gain: 0.5, q: 5 },
+  ],
+  // Location: something passing by (Doppler whoosh).
+  location: [
+    { freq: 250, to: 900, at: 0, length: 0.55, wave: 'noise', gain: 0.45, q: 1.5 },
+    { freq: 900, to: 220, at: 0.5, length: 0.6, wave: 'noise', gain: 0.45, q: 1.5 },
+  ],
 }
 
+/**
+ * Recordings for the game moments, in public/sounds/ (credits in CREDITS.md there). Replace a
+ * file to change its sound; Go keeps its synthesized arrival chime.
+ */
+export const RECORDINGS: Partial<Record<Sound, string>> = {
+  car: 'car.mp3',
+  helicopter: 'helicopter.mp3',
+  yacht: 'yacht.mp3',
+  plane: 'plane.mp3',
+  cashIn: 'cash-in.mp3',
+  pay: 'pay.mp3',
+  jail: 'jail.mp3',
+  gate: 'gate.mp3',
+  location: 'location.mp3',
+}
+
+/** Loudness of the recordings next to the synthesized cues. */
+const RECORDING_GAIN = 0.8
+
 let context: AudioContext | null = null
+let noise: AudioBuffer | null = null
+const recordings = new Map<Sound, AudioBuffer>()
 
 /**
  * Creates or resumes the audio context. Call it from a user gesture: browsers keep a context
@@ -41,10 +123,28 @@ let context: AudioContext | null = null
 export function unlock(): void {
   try {
     if (typeof AudioContext === 'undefined') return
-    context ??= new AudioContext()
+    if (!context) {
+      context = new AudioContext()
+      loadRecordings(context)
+    }
     if (context.state === 'suspended') context.resume().catch(() => undefined)
   } catch {
     // No audio device or blocked: the app stays silent.
+  }
+}
+
+/** Fetches and decodes every recording once; a missing or broken one keeps its synth cue. */
+function loadRecordings(ctx: AudioContext): void {
+  if (typeof fetch !== 'function') return
+  const base = import.meta.env?.BASE_URL ?? '/'
+  for (const [sound, file] of Object.entries(RECORDINGS) as [Sound, string][]) {
+    fetch(`${base}sounds/${file}`)
+      .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject()))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        recordings.set(sound, buffer)
+      })
+      .catch(() => undefined)
   }
 }
 
@@ -53,21 +153,59 @@ export function play(sound: Sound): void {
   const ctx = context
   if (ctx?.state !== 'running') return
   try {
-    const start = ctx.currentTime + 0.01
-    for (const note of CUES[sound]) {
-      const osc = ctx.createOscillator()
-      const amp = ctx.createGain()
-      osc.type = note.wave
-      osc.frequency.value = note.freq
-      const t0 = start + note.at
-      amp.gain.setValueAtTime(0.0001, t0)
-      amp.gain.exponentialRampToValueAtTime(note.gain, t0 + 0.01)
-      amp.gain.exponentialRampToValueAtTime(0.0001, t0 + note.length)
-      osc.connect(amp).connect(ctx.destination)
-      osc.start(t0)
-      osc.stop(t0 + note.length + 0.02)
-    }
+    const recording = recordings.get(sound)
+    if (recording) playRecording(ctx, recording)
+    else for (const note of SYNTH[sound]) playNote(ctx, note, ctx.currentTime + 0.01)
   } catch {
     // Audio failure is never the game's problem.
   }
+}
+
+function playRecording(ctx: AudioContext, buffer: AudioBuffer): void {
+  const source = ctx.createBufferSource()
+  const amp = ctx.createGain()
+  source.buffer = buffer
+  amp.gain.value = RECORDING_GAIN
+  source.connect(amp).connect(ctx.destination)
+  source.start()
+}
+
+function playNote(ctx: AudioContext, note: Note, start: number): void {
+  const t0 = start + note.at
+  const t1 = t0 + note.length
+  const amp = ctx.createGain()
+  amp.gain.setValueAtTime(0.0001, t0)
+  amp.gain.exponentialRampToValueAtTime(note.gain, t0 + Math.min(0.01, note.length / 3))
+  amp.gain.exponentialRampToValueAtTime(0.0001, t1)
+  amp.connect(ctx.destination)
+  if (note.wave === 'noise') {
+    const source = ctx.createBufferSource()
+    source.buffer = noiseBuffer(ctx)
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.Q.value = note.q ?? 1
+    band.frequency.setValueAtTime(note.freq, t0)
+    if (note.to) band.frequency.exponentialRampToValueAtTime(note.to, t1)
+    source.connect(band).connect(amp)
+    source.start(t0)
+    source.stop(t1 + 0.02)
+    return
+  }
+  const osc = ctx.createOscillator()
+  osc.type = note.wave
+  osc.frequency.setValueAtTime(note.freq, t0)
+  if (note.to) osc.frequency.exponentialRampToValueAtTime(note.to, t1)
+  osc.connect(amp)
+  osc.start(t0)
+  osc.stop(t1 + 0.02)
+}
+
+/** One second of white noise, made once per context. */
+function noiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (noise?.sampleRate === ctx.sampleRate) return noise
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  noise = buffer
+  return buffer
 }

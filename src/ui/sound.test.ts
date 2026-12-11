@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const node = () => ({
   type: '',
-  frequency: { value: 0 },
-  gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+  frequency: { value: 0, setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+  gain: { value: 0, setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+  Q: { value: 0 },
+  buffer: null as unknown,
   connect: (next: unknown) => next,
   start: () => {},
   stop: () => {},
@@ -14,8 +16,10 @@ class FakeContext {
   static failOnCreate = false
   state: AudioContextState = 'suspended'
   currentTime = 0
+  sampleRate = 8000
   destination = {}
   oscillators = 0
+  noises = 0
   constructor() {
     if (FakeContext.failOnCreate) throw new Error('no audio device')
     FakeContext.created += 1
@@ -31,6 +35,16 @@ class FakeContext {
   }
   createGain() {
     return node()
+  }
+  createBufferSource() {
+    this.noises += 1
+    return node()
+  }
+  createBiquadFilter() {
+    return node()
+  }
+  createBuffer(_channels: number, length: number) {
+    return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(length) }
   }
 }
 
@@ -64,19 +78,38 @@ describe('sound', () => {
   it('skips cues while the context is not running instead of queuing them', async () => {
     const { play, unlock } = await loadSound()
     unlock()
-    play('cash')
+    play('ok')
     expect(FakeContext.last?.oscillators).toBe(0)
     if (FakeContext.last) FakeContext.last.state = 'running'
-    play('cash')
-    expect(FakeContext.last?.oscillators).toBe(4)
+    play('ok')
+    expect(FakeContext.last?.oscillators).toBe(2)
   })
 
-  it('has a distinct chime for a player joining', async () => {
+  it('synthesizes a game cue (noise based) while its recording is missing', async () => {
     const { play, unlock } = await loadSound()
     unlock()
     if (FakeContext.last) FakeContext.last.state = 'running'
-    play('join')
-    expect(FakeContext.last?.oscillators).toBe(3)
+    play('helicopter')
+    expect(FakeContext.last?.noises).toBeGreaterThan(5)
+    play('car')
+    expect(FakeContext.last?.oscillators).toBe(4)
+  })
+
+  it('names a recording for every game moment', async () => {
+    const { RECORDINGS } = await loadSound()
+    for (const sound of [
+      'car',
+      'helicopter',
+      'yacht',
+      'plane',
+      'cashIn',
+      'pay',
+      'jail',
+      'gate',
+      'location',
+    ] as const) {
+      expect(RECORDINGS[sound]).toMatch(/\.mp3$/)
+    }
   })
 
   it('has a short click for pressing a button', async () => {

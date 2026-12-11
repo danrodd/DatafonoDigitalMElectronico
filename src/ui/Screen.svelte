@@ -9,6 +9,7 @@
   import Card from './Card.svelte'
   import { type KeyId, keyBlock, MENU_KEYS } from './controls'
   import { digits, eventLine, money, playerName, prompt, propertyName, propertyOf } from './present'
+  import Roll from './Roll.svelte'
   import { store } from './store.svelte'
   import Token from './Token.svelte'
 
@@ -139,15 +140,22 @@
     </div>
     {#if r.players.length > 0}
       <div class="rows mini-rows">
-        {#each r.players as p (p)}
+        {#each r.players as p, i (p)}
           {@const delta = store.deltas[p] ?? 0}
-          <div class="r" class:sel={delta !== 0}>
+          {@const at = r.rollAt + r.stagger * i}
+          <!-- Rows come in one by one when money is counted out; balances roll with the money cue. -->
+          <div
+            class="r"
+            class:sel={delta !== 0}
+            class:enter={r.stagger > 0}
+            style:animation-delay="{r.stagger * i}ms"
+          >
             <Token player={p} size={40} />
             <span class="num">
               {#if delta !== 0}
-                <span class="delta">{digits(delta, true)}</span>
+                <span class="delta pop" style:animation-delay="{at}ms">{digits(delta, true)}</span>
               {/if}
-              {digits(game.players[p].cash)}
+              <Roll from={game.players[p].cash - delta} to={game.players[p].cash} delay={at} />
             </span>
           </div>
         {/each}
@@ -668,6 +676,35 @@
 
   .mini-rows .r .num {
     font-size: min(34px, 9cqh);
+  }
+
+  .mini-rows .r.enter {
+    animation: row-in 0.35s ease-out backwards;
+  }
+
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+
+  .delta.pop {
+    animation: pop 0.4s ease-out backwards;
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(1.8);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mini-rows .r.enter,
+    .delta.pop {
+      animation: none;
+    }
   }
 
   .timer {

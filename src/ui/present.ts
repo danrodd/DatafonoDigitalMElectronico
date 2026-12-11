@@ -26,7 +26,23 @@ import type { BlockReason } from './controls'
 
 type MsgKey = keyof typeof es
 /** `beep` is the card-read blip; `join` the chime of a player registering their Bank card. */
-export type Sound = 'beep' | 'ok' | 'cash' | 'error' | 'fanfare' | 'tick' | 'join' | 'press'
+export type Sound =
+  | 'press'
+  | 'beep'
+  | 'tick'
+  | 'ok'
+  | 'error'
+  | 'fanfare'
+  | 'car'
+  | 'helicopter'
+  | 'yacht'
+  | 'plane'
+  | 'cashIn'
+  | 'pay'
+  | 'go'
+  | 'jail'
+  | 'gate'
+  | 'location'
 
 // ---------- names and amounts ----------
 
@@ -221,13 +237,32 @@ export type Receipt = {
   /** Headline amount (price, rent, start money), unsigned; null when there is none. */
   amount: number | null
   ms: number
+  /** When the balances start rolling to their new value (synced with the money cue). */
+  rollAt: number
+  /** Extra delay per balance row (start money is counted out player by player). */
+  stagger: number
 }
+
+/** A cue of a sequence, `at` ms after the outcome. */
+export type Cue = { sound: Sound; at: number }
+
+/** Each player's vehicle sound, by player index (car, helicopter, yacht, plane). */
+export const VEHICLE_SOUNDS: readonly Sound[] = ['car', 'helicopter', 'yacht', 'plane']
+/** Room left for a vehicle cue, then for a corner cue (Go, gate, flyby), before the next one. */
+export const VEHICLE_CUE_MS = 1000
+export const CORNER_CUE_MS = 1100
+/** Start money: one cash-in per player, this far apart. */
+export const STAGGER_MS = 650
+/** Time a rolling balance takes to reach its new value. */
+export const ROLL_MS = 700
+/** The receipt stays at least this long after the last balance has rolled. */
+const AFTER_ROLL_MS = 2500
 
 export type Outcome = {
   receipt: Receipt | null
   balance: PlayerIndex | null
   toast: string | null
-  sound: Sound | null
+  cues: Cue[]
 }
 
 /** Receipt title of an event; null for events that do not open a receipt. */
@@ -309,21 +344,24 @@ function deedOf(e: GameEvent): PropertyIndex | null {
 }
 
 export function outcome({ state, events, houseMoves }: Result): Outcome {
-  const none: Outcome = { receipt: null, balance: null, toast: null, sound: null }
+  const none: Outcome = { receipt: null, balance: null, toast: null, cues: [] }
+  const now = (sound: Sound): Cue[] => [{ sound, at: 0 }]
   const first = events[0]
   if (first?.type === 'refused') {
-    return { ...none, toast: refusalMessage(first.reason), sound: 'error' }
+    return { ...none, toast: refusalMessage(first.reason), cues: now('error') }
   }
   const balance = events.find((e) => e.type === 'balance')
-  if (balance) return { ...none, balance: balance.player, sound: 'ok' }
-  if (events.some((e) => e.type === 'playerToggled' && e.joined)) return { ...none, sound: 'join' }
+  if (balance) return { ...none, balance: balance.player, cues: now('ok') }
+  const joined = events.find((e) => e.type === 'playerToggled' && e.joined)
+  if (joined?.type === 'playerToggled') return { ...none, cues: now(VEHICLE_SOUNDS[joined.player]) }
   const noBids = events.find((e) => e.type === 'auctionNoBids')
-  if (noBids) return { ...none, toast: eventLine(noBids), sound: 'ok' }
+  if (noBids) return { ...none, toast: eventLine(noBids), cues: now('ok') }
 
   const shown = events.filter((e) => titleOf(e) !== null || LINE_ONLY.has(e.type))
   const title = shown.map(titleOf).find((x) => x !== null)
   const over = state.phase === 'over' && events.some((e) => e.type === 'bankrupt')
-  if (!title) return { ...none, sound: events.some((e) => e.type === 'auctionSold') ? 'ok' : null }
+  if (!title)
+    return { ...none, cues: events.some((e) => e.type === 'auctionSold') ? now('ok') : [] }
 
   const lines = shown.filter((e) => e.type !== 'debtSettled' || shown.length === 1).map(eventLine)
   if (events.some((e) => e.type === 'undone')) lines.push(t('receipt.undoReminder'))
@@ -334,10 +372,11 @@ export function outcome({ state, events, houseMoves }: Result): Outcome {
   const signed = shown.map(signedAmount).find((a) => a !== null) ?? null
   const amount = started ? started.startMoney : signed === null ? null : Math.abs(signed)
   const long = houseMoves.length > 2 || shown.some((e) => LONG.has(e.type))
-  const sound: Sound = over ? 'fanfare' : shown.some((e) => MONEY.has(e.type)) ? 'cash' : 'ok'
+  const plan = over ? { cues: now('fanfare'), rollAt: 0, stagger: 0 } : cuePlan(events, players)
+  const settled = plan.rollAt + plan.stagger * players.length + ROLL_MS + AFTER_ROLL_MS
   return {
     ...none,
-    sound,
+    cues: plan.cues,
     receipt: {
       title,
       lines,
@@ -345,9 +384,80 @@ export function outcome({ state, events, houseMoves }: Result): Outcome {
       players,
       property: shown.map(deedOf).find((p) => p !== null) ?? null,
       amount,
-      ms: long ? RECEIPT_LONG_MS : RECEIPT_MS,
+      ms: Math.max(long ? RECEIPT_LONG_MS : RECEIPT_MS, settled),
+      rollAt: plan.rollAt,
+      stagger: plan.stagger,
     },
   }
+}
+
+/** Money coming in for the acting player (vs. going out). */
+const MONEY_IN = new Set<GameEvent['type']>([
+  'passedGo',
+  'eventBonus',
+  'changeReturned',
+  'bankCoversDebt',
+])
+
+/**
+ * Sound sequence of a receipt: the acting player's vehicle, then the corner they are on (Go,
+ * jail gate, Location flyby), then the money; balances roll with the money cue. Start money is
+ * one cash-in per player. Being sent to jail rattles the chains.
+ */
+function cuePlan(
+  events: readonly GameEvent[],
+  players: readonly PlayerIndex[],
+): { cues: Cue[]; rollAt: number; stagger: number } {
+  if (events.some((e) => e.type === 'gameStarted')) {
+    const cues = players.map((_, i) => ({ sound: 'cashIn' as const, at: i * STAGGER_MS }))
+    return { cues, rollAt: 0, stagger: STAGGER_MS }
+  }
+  const cues: Cue[] = []
+  let at = 0
+  const actor = actingPlayer(events)
+  if (actor !== null) {
+    cues.push({ sound: VEHICLE_SOUNDS[actor], at })
+    at += VEHICLE_CUE_MS
+  }
+  const corner = cornerSound(events)
+  if (corner) {
+    cues.push({ sound: corner, at })
+    at += CORNER_CUE_MS
+  }
+  const money = events.filter((e) => MONEY.has(e.type))
+  const rollAt = money.length > 0 ? at : 0
+  if (money.length > 0) {
+    cues.push({ sound: money.every((e) => MONEY_IN.has(e.type)) ? 'cashIn' : 'pay', at })
+  }
+  if (events.some((e) => e.type === 'sentToJail')) cues.push({ sound: 'jail', at })
+  if (cues.length === 0) cues.push({ sound: 'ok', at: 0 })
+  return { cues, rollAt, stagger: 0 }
+}
+
+/** The player whose Bank card did it: buyer, payer, or the one passing Go / leaving jail. */
+function actingPlayer(events: readonly GameEvent[]): PlayerIndex | null {
+  for (const e of events) {
+    switch (e.type) {
+      case 'bought':
+      case 'passedGo':
+      case 'locationFee':
+      case 'releasedOnDoubles':
+        return e.player
+      case 'paid':
+        return e.from
+    }
+  }
+  return null
+}
+
+function cornerSound(events: readonly GameEvent[]): Sound | null {
+  for (const e of events) {
+    if (e.type === 'passedGo') return 'go'
+    if (e.type === 'locationFee') return 'location'
+    if (e.type === 'releasedOnDoubles') return 'gate'
+    if (e.type === 'paid' && e.reason.kind === 'jailExit') return 'gate'
+  }
+  return null
 }
 
 /** Cash change of every player from `before` to `after` (0 when unchanged). */
