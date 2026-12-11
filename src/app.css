@@ -1,10 +1,107 @@
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/bricolage-grotesque/standard.css";
+
+/* "Bank note" identity: engraved ink on warm paper, a deep-green display, letterpress keys. */
+:root {
+  --paper: #f2ead8;
+  --paper-2: #e8dec6;
+  --paper-3: #dccfb1;
+  --ink: #102f27;
+  --ink-2: #2c4a40;
+  --ink-soft: #5b6f66;
+  --glass: #0c2520;
+  --glass-2: #133a31;
+  --glow: #f6e7b8;
+  --gold: #c79a3a;
+  --gold-soft: #e4c477;
+  --red: #b3261e;
+  --red-soft: #f3c7bd;
+  --ok: #2f8f5b;
+
+  --p0: #c43c2b;
+  --p1: #c98400;
+  --p2: #1c6fa8;
+  --p3: #6d3fa3;
+
+  --g-brown: #7a4a2a;
+  --g-lightBlue: #79c0e6;
+  --g-pink: #d4478c;
+  --g-orange: #e97c1a;
+  --g-red: #d02e2e;
+  --g-yellow: #efc31a;
+  --g-green: #1f9a52;
+  --g-darkBlue: #23419a;
+
+  --display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --sans: "Bricolage Grotesque Variable", "Avenir Next", "Segoe UI", sans-serif;
+  --radius: 14px;
+  --press: 0 3px 0 var(--ink);
+
+  color-scheme: light;
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100dvh;
+  font-family: var(--sans);
+  font-stretch: 92%;
+  color: var(--ink);
+  background-color: var(--paper);
+  /* Faint guilloché: two offset ring fields, like the security print on a note. */
+  background-image:
+    repeating-radial-gradient(circle at 0 0, transparent 0 11px, rgb(16 47 39 / 4.5%) 11px 12px),
+    repeating-radial-gradient(
+      circle at 100% 100%,
+      transparent 0 13px,
+      rgb(199 154 58 / 7%) 13px 14px
+    );
+  background-attachment: fixed;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat component styles */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must beat component styles */
+    transition-duration: 0.01ms !important;
+  }
 }

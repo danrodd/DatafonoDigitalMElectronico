@@ -1,8 +1,12 @@
-# Monopoly Banco Electrónico Terminal
+# Datáfono Digital M Electrónico
 
-A phone app that replaces the card-reader unit of **Monopoly Ultimate Banking**. Show the original cards to the camera and the app runs the bank: balances, purchases, rent levels, auctions, events, debts and the final ranking. It also keeps a local history of games and players.
+**Digital card reader for Monopoly Ultimate Banking** (in Spanish: _Monopoly Banco Electrónico_). A phone app that replaces the electronic banking unit: show the original property, bank and event cards to the phone camera and the app runs the bank — balances, purchases, rent levels, auctions, events, debts and the final ranking.
 
-> Status: planning. See the [PRD](docs/PRD.md).
+Useful when the original card reader fails (corroded battery contacts, worn cards that no longer read) or is lost. Works offline in the browser; no account needed.
+
+**ES:** Datáfono digital para jugar **Monopoly Banco Electrónico** con las tarjetas originales y la cámara del celular, en reemplazo del lector electrónico.
+
+> Status: in development. See the [PRD](docs/PRD.md) and the [player manual (ES)](docs/manual.es.md).
 
 ## Docs
 
@@ -28,6 +32,8 @@ pnpm check   # type check (Svelte + TS)
 pnpm lint    # Biome lint + format check
 pnpm build   # production build in dist/
 ```
+
+On a phone: `pnpm dev --host` serves HTTPS (self-signed, accept the warning) on the LAN, which the camera requires.
 
 UI strings live in `src/i18n/` (Spanish is the source; add `en.ts` typed as `Messages` for English).
 
