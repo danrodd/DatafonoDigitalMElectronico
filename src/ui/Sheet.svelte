@@ -17,6 +17,12 @@
 
   let dialog: HTMLDialogElement
   const TABS: Tab[] = ['log', 'players', 'cards', 'settings']
+  /** Tabs opened at least once; they stay mounted so switching back costs nothing. */
+  let visited = $state(new Set<Tab>())
+
+  $effect(() => {
+    if (open && !visited.has(tab)) visited = new Set([...visited, tab])
+  })
 
   $effect(() => {
     if (open && !dialog.open) dialog.showModal()
@@ -67,35 +73,41 @@
       </button>
     </header>
 
+    <!-- Visited tabs stay mounted (hidden): coming back to Cards or Settings is instant. -->
     <div class="body" id="panel" role="tabpanel" aria-labelledby="tab-{tab}">
-      {#if tab === 'log'}
+      <div hidden={tab !== 'log'}>
         {#if store.game.log.length === 0}
           <p class="muted">{t('log.empty')}</p>
-        {:else}
+        {:else if tab === 'log'}
           <ol class="log">
             {#each visibleLog(store.game.log) as event, i (i)}
               <li>{eventLine(event)}</li>
             {/each}
           </ol>
         {/if}
-      {:else if tab === 'players'}
-        <Players />
-      {:else if tab === 'cards'}
-        <p class="muted">{t('cards.help')}</p>
-        {#each [
-          ['bank', 'cards.bank'],
-          ['deed', 'cards.deeds'],
-          ['event', 'cards.events'],
-        ] as const as [kind, title] (kind)}
-          <h3>{t(title)}</h3>
-          <div class="grid">
-            {#each byKind(kind) as id (id)}
-              <Card {id} size="mini" onclick={() => tapCard(id)} />
-            {/each}
-          </div>
-        {/each}
-      {:else}
-        <Settings />
+      </div>
+      {#if visited.has('players')}
+        <div hidden={tab !== 'players'}><Players /></div>
+      {/if}
+      {#if visited.has('cards')}
+        <div hidden={tab !== 'cards'}>
+          <p class="muted">{t('cards.help')}</p>
+          {#each [
+            ['bank', 'cards.bank'],
+            ['deed', 'cards.deeds'],
+            ['event', 'cards.events'],
+          ] as const as [kind, title] (kind)}
+            <h3>{t(title)}</h3>
+            <div class="grid">
+              {#each byKind(kind) as id (id)}
+                <Card {id} size="mini" onclick={() => tapCard(id)} />
+              {/each}
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if visited.has('settings')}
+        <div hidden={tab !== 'settings'}><Settings /></div>
       {/if}
     </div>
   </div>

@@ -44,6 +44,9 @@ const CORNER_SOUNDS = { go: 'go', jail: 'jail', location: 'location' } as const 
   Record<KeyId, Sound>
 >
 
+/** Vibration pattern of a refused action (ms on, off, on). */
+const ERROR_VIBRATION = [70, 50, 70]
+
 /** Gap between the scan beep and the outcome sound. */
 const SOUND_GAP_MS = 110
 /** Largest price or rent accepted when editing a deed. */
@@ -396,6 +399,8 @@ class Store {
   }
 
   #sound(sound: Sound, delay = 0): void {
+    // A refusal is felt too: a double buzz, unlike the single tick of a good read.
+    if (sound === 'error') navigator.vibrate?.(ERROR_VIBRATION)
     if (!this.settings.sound) return
     const safePlay = () => {
       try {

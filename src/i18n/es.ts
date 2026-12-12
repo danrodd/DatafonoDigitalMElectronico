@@ -295,7 +295,7 @@ export const es = {
   'camera.insecure':
     'La cámara necesita una conexión segura (HTTPS). Mientras tanto, use las tarjetas manuales.',
   'camera.denied':
-    'No hay permiso para usar la cámara. Actívelo en el navegador o use las tarjetas manuales.',
+    'Sin permiso para la cámara. Toque el candado junto a la dirección → Permisos → Cámara → Permitir. Se enciende sola al permitirla. Mientras tanto, use las tarjetas manuales.',
   'camera.noCamera': 'No se encontró ninguna cámara. Use las tarjetas manuales.',
   'camera.failed': 'No se pudo abrir la cámara. Inténtelo otra vez o use las tarjetas manuales.',
   'camera.retry': 'Reintentar',
@@ -305,6 +305,7 @@ export const es = {
   // Device: brand, hardware keys, LCD, card slot and side panel
   'device.brand': 'Datáfono',
   'device.brandMark': 'M',
+  'device.tapForSound': 'Toque la pantalla para activar el sonido',
   'device.menu': 'Menú, tarjetas y ajustes',
   'hard.ok': 'Confirmar',
   'hard.menu': 'Acciones',

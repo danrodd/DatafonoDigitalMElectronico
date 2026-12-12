@@ -141,6 +141,14 @@ export const RECORDINGS: Partial<Record<Sound, string>> = {
 const RECORDING_GAIN = 0.8
 
 let context: AudioContext | null = null
+const readyListeners = new Set<(ready: boolean) => void>()
+
+/** Calls `listener` whenever audio starts or stops running (browsers start it on a tap). */
+export function onAudioReady(listener: (ready: boolean) => void): () => void {
+  readyListeners.add(listener)
+  listener(context?.state === 'running')
+  return () => readyListeners.delete(listener)
+}
 let noise: AudioBuffer | null = null
 const recordings = new Map<Sound, AudioBuffer>()
 
@@ -152,8 +160,12 @@ export function unlock(): void {
   try {
     if (typeof AudioContext === 'undefined') return
     if (!context) {
-      context = new AudioContext()
-      loadRecordings(context)
+      const created = new AudioContext()
+      context = created
+      created.onstatechange = () => {
+        for (const listener of readyListeners) listener(created.state === 'running')
+      }
+      loadRecordings(created)
     }
     if (context.state === 'suspended') context.resume().catch(() => undefined)
   } catch {

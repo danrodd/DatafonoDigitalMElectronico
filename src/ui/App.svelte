@@ -7,7 +7,7 @@
   import Screen from './Screen.svelte'
   import Sheet, { type Tab } from './Sheet.svelte'
   import SidePanel from './SidePanel.svelte'
-  import { unlock } from './sound'
+  import { onAudioReady, unlock } from './sound'
   import { store } from './store.svelte'
 
   let sheetOpen = $state(false)
@@ -17,6 +17,10 @@
     const target = event.target as Element | null
     if (target?.closest?.('button:not(:disabled)')) store.pressSound()
   }
+
+  /** Browsers keep audio off until the first tap: say so while sound is on but silent. */
+  let audioReady = $state(false)
+  $effect(() => onAudioReady((ready) => (audioReady = ready)))
 
   function openSheet(tab: Tab) {
     sheetTab = tab
@@ -65,6 +69,9 @@
         <Reader onManual={() => openSheet('cards')} paused={sheetOpen} />
       </div>
 
+      {#if store.settings.sound && !audioReady && !store.toast}
+        <p class="toast hint" role="status">{t('device.tapForSound')}</p>
+      {/if}
       {#if store.toast}
         {#key store.toast}
           <p class="toast" role="status">{store.toast}</p>
@@ -180,6 +187,11 @@
 
   .side {
     display: none;
+  }
+
+  .toast.hint {
+    border-color: #3a3c44;
+    pointer-events: none;
   }
 
   .toast {

@@ -105,7 +105,19 @@
       else start()
     }
     document.addEventListener('visibilitychange', onVisibility)
+    // Permission granted in the browser settings after a refusal: open the camera by itself.
+    let permission: PermissionStatus | null = null
+    navigator.permissions
+      ?.query({ name: 'camera' as PermissionName })
+      .then((status) => {
+        permission = status
+        status.onchange = () => {
+          if (status.state === 'granted' && store.settings.camera && problem) start()
+        }
+      })
+      .catch(() => undefined)
     return () => {
+      if (permission) permission.onchange = null
       document.removeEventListener('visibilitychange', onVisibility)
       camera?.stop()
     }

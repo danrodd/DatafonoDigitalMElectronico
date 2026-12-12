@@ -10,6 +10,15 @@
 
   let pick = $state<CardId>('E1')
   let confirmReset = $state(false)
+  /** Deeds whose editor is open: only those render their inputs (22 x 6 would slow the tab). */
+  let openDeeds = $state(new Set<number>())
+
+  function toggleDeed(k: number, open: boolean) {
+    const next = new Set(openDeeds)
+    if (open) next.add(k)
+    else next.delete(k)
+    openDeeds = next
+  }
   const fixCount = $derived(Object.keys(store.fixes).length)
 
   $effect(() => {
@@ -77,39 +86,44 @@
   <h3>{t('settings.deeds')}</h3>
   <p class="muted">{t('settings.deedsHelp')}</p>
   {#each store.game.deeds as deed, k (k)}
-    <details style:--g="var(--g-{groupOf(k)})">
+    <details
+      style:--g="var(--g-{groupOf(k)})"
+      ontoggle={(e) => toggleDeed(k, e.currentTarget.open)}
+    >
       <summary>
         <span class="name">{propertyName(k)}</span>
         <span class="price">{money(deed.price)}</span>
       </summary>
-      <div class="fields">
-        <label>
-          <span>{t('settings.price')}</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max={MAX_DEED_VALUE}
-            name="deed-{k}-price"
-            value={deed.price}
-            onchange={(e) => edit(k, 0, e.currentTarget)}
-          >
-        </label>
-        {#each deed.rents as rent, r (r)}
+      {#if openDeeds.has(k)}
+        <div class="fields">
           <label>
-            <span>{t('settings.rentLevel', { level: r + 1 })}</span>
+            <span>{t('settings.price')}</span>
             <input
               type="number"
               inputmode="numeric"
               min="1"
               max={MAX_DEED_VALUE}
-              name="deed-{k}-rent-{r + 1}"
-              value={rent}
-              onchange={(e) => edit(k, r + 1, e.currentTarget)}
+              name="deed-{k}-price"
+              value={deed.price}
+              onchange={(e) => edit(k, 0, e.currentTarget)}
             >
           </label>
-        {/each}
-      </div>
+          {#each deed.rents as rent, r (r)}
+            <label>
+              <span>{t('settings.rentLevel', { level: r + 1 })}</span>
+              <input
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max={MAX_DEED_VALUE}
+                name="deed-{k}-rent-{r + 1}"
+                value={rent}
+                onchange={(e) => edit(k, r + 1, e.currentTarget)}
+              >
+            </label>
+          {/each}
+        </div>
+      {/if}
     </details>
   {/each}
   <button type="button" class="btn ghost" onclick={() => store.resetDeeds()}>
