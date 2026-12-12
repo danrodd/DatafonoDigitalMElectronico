@@ -37,6 +37,16 @@ On a phone: `pnpm dev --host` serves HTTPS (self-signed, accept the warning) on 
 
 UI strings live in `src/i18n/` (Spanish is the source; add `en.ts` typed as `Messages` for English).
 
+## Deploy (Netlify)
+
+`netlify.toml` holds everything: `pnpm build`, publish `dist/`, Node 22, and cache headers (the service worker and `index.html` are always revalidated; hashed `assets/` are immutable).
+
+1. Push the repository to GitHub.
+2. In Netlify: **Add new site → Import an existing project**, pick the repository. The settings are read from `netlify.toml`.
+3. Open the site on the phone (HTTPS, so the camera works) and use **Add to home screen / Install app**.
+
+The production build registers `sw.js`, generated at build time from `pwa/sw.js` with every built and public file, so the installed app opens offline. Each deploy changes the cache version; an installed app picks it up on its next launch.
+
 ## Disclaimer
 
 Unofficial fan project, not affiliated with or endorsed by Hasbro. MONOPOLY is a trademark of Hasbro.
