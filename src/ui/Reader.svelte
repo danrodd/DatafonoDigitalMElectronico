@@ -90,7 +90,12 @@
   })
 
   onMount(() => {
-    camera = new Camera({ video, isKnown: store.isKnownCode, onCode })
+    camera = new Camera({
+      video,
+      isKnown: store.isKnownCode,
+      knownCodes: store.knownCodes,
+      onCode,
+    })
     camera.paused = paused
     if (store.settings.camera) start()
     // Resume: release the camera in the background and reopen it on return.

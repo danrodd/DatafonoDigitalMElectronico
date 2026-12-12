@@ -2,6 +2,7 @@
 // Frames go through the decoder and the fire rule; a fired code reaches `onCode`.
 import { decode, type IsKnownCode } from '../scanner/decode'
 import { FIRE_IDLE, type FireState, fireStep } from '../scanner/fire'
+import type { WorkerReply, WorkerRequest } from '../scanner/protocol'
 
 export type Facing = 'environment' | 'user'
 export type CameraProblem = 'insecure' | 'denied' | 'noCamera' | 'failed'
@@ -52,6 +53,13 @@ export type CameraOptions = {
   video: HTMLVideoElement
   isKnown: IsKnownCode
   onCode: (code: string) => void
+  /**
+   * Every known code, for the decoder worker (which cannot call `isKnown`). Without it, or where
+   * the browser lacks workers with OffscreenCanvas, frames are decoded on the main thread.
+   */
+  knownCodes?: () => readonly string[]
+  /** Creates the decoder worker (tests inject a fake). */
+  createWorker?: () => Worker
   /** Called with the first error thrown while reading frames (default: console.error). */
   onError?: (error: unknown) => void
 }
@@ -67,6 +75,13 @@ export class Camera {
   /** Bumped on every start/stop so a stale loop or a late stream stops itself. */
   #generation = 0
   #context: CanvasRenderingContext2D | null = null
+  #fire: FireState = FIRE_IDLE
+  #reported = false
+  /** Decoder worker: undefined until first needed, null when unavailable (main-thread reading). */
+  #worker: Worker | null | undefined
+  #knownSent = ''
+  #nextId = 0
+  #waiting = new Map<number, (reply: WorkerReply) => void>()
 
   constructor(options: CameraOptions) {
     this.#options = options
@@ -119,7 +134,8 @@ export class Camera {
       return 'superseded'
     }
     this.#wakeLock = wakeLock
-    this.#loop(generation, FIRE_IDLE, false)
+    this.#fire = FIRE_IDLE
+    this.#loop(generation)
     return null
   }
 
@@ -146,25 +162,22 @@ export class Camera {
   }
 
   /**
-   * One tick per new video frame (or every FRAME_MS where the browser cannot tell); an error in a
-   * tick is reported once and the loop keeps going. Reading never takes more than about half of
-   * the main thread: a slow frame is followed by an equal pause, so taps and menus stay smooth.
+   * One tick per new video frame (or every FRAME_MS where the browser cannot tell). Frames go to
+   * the decoder worker, one at a time; without a worker they are decoded here, and a slow frame
+   * is followed by an equal pause so taps and menus stay smooth.
    */
-  #loop(generation: number, fire: FireState, reported: boolean, busy = 0): void {
+  #loop(generation: number, busy = 0): void {
     this.#nextFrame(busy, () => {
       if (generation !== this.#generation) return
-      if (this.paused) return this.#loop(generation, fire, reported)
-      const started = performance.now()
-      let next = fire
-      try {
-        const step = fireStep(fire, this.#read())
-        next = step.state
-        if (step.fired) this.#options.onCode(step.fired)
-      } catch (error) {
-        if (!reported) (this.#options.onError ?? console.error)(error)
-        reported = true
+      if (this.paused) return this.#loop(generation)
+      const worker = this.#decoderWorker()
+      if (worker) {
+        this.#readInWorker(worker, generation)
+        return
       }
-      this.#loop(generation, next, reported, performance.now() - started)
+      const started = performance.now()
+      this.#step(() => this.#read())
+      this.#loop(generation, performance.now() - started)
     })
   }
 
@@ -184,16 +197,102 @@ export class Camera {
     else frame()
   }
 
+  /** Feeds one read through the fire rule; an error is reported once and reading goes on. */
+  #step(read: () => string | null): void {
+    try {
+      const step = fireStep(this.#fire, read())
+      this.#fire = step.state
+      if (step.fired) this.#options.onCode(step.fired)
+    } catch (error) {
+      if (!this.#reported) (this.#options.onError ?? console.error)(error)
+      this.#reported = true
+    }
+  }
+
+  async #readInWorker(worker: Worker, generation: number): Promise<void> {
+    try {
+      const { video } = this.#options
+      const area = this.#area()
+      if (area) {
+        const bitmap = await createImageBitmap(video, area.x, area.y, area.width, area.height)
+        if (generation !== this.#generation) {
+          bitmap.close()
+          return
+        }
+        const reply = await this.#ask(worker, bitmap)
+        if (generation !== this.#generation) return
+        this.#step(() => {
+          if (reply.error) throw new Error(reply.error)
+          return reply.code
+        })
+      }
+    } catch (error) {
+      this.#step(() => {
+        throw error
+      })
+    }
+    if (generation === this.#generation) this.#loop(generation)
+  }
+
+  #ask(worker: Worker, bitmap: ImageBitmap): Promise<WorkerReply> {
+    const codes = this.#options.knownCodes?.() ?? []
+    const key = codes.join()
+    if (key !== this.#knownSent) {
+      this.#knownSent = key
+      worker.postMessage({ type: 'known', codes } satisfies WorkerRequest)
+    }
+    const id = ++this.#nextId
+    return new Promise((resolve) => {
+      this.#waiting.set(id, resolve)
+      worker.postMessage({ type: 'frame', id, bitmap } satisfies WorkerRequest, [bitmap])
+    })
+  }
+
+  /** The decoder worker, created on first use; null where it cannot run. */
+  #decoderWorker(): Worker | null {
+    if (this.#worker !== undefined) return this.#worker
+    this.#worker = null
+    const { knownCodes, createWorker } = this.#options
+    const supported =
+      typeof Worker === 'function' &&
+      typeof OffscreenCanvas === 'function' &&
+      typeof createImageBitmap === 'function'
+    if (!knownCodes || (!createWorker && !supported)) return null
+    try {
+      const worker =
+        createWorker?.() ??
+        new Worker(new URL('../scanner/worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+        const resolve = this.#waiting.get(event.data.id)
+        this.#waiting.delete(event.data.id)
+        resolve?.(event.data)
+      }
+      // A worker that fails to load: answer what is pending and read on the main thread.
+      worker.onerror = () => {
+        this.#worker = null
+        worker.terminate()
+        for (const [id, resolve] of this.#waiting) resolve({ id, code: null, error: null })
+        this.#waiting.clear()
+      }
+      this.#worker = worker
+    } catch {
+      this.#worker = null
+    }
+    return this.#worker
+  }
+
+  /** Reading area of the current video frame, or null while the video has no picture. */
+  #area(): Area | null {
+    const { video } = this.#options
+    if (video.readyState < 2 || video.videoWidth === 0) return null
+    return readingArea(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight)
+  }
+
   /** Grabs the reading area of the current video frame and decodes it. */
   #read(): string | null {
     const { video, isKnown } = this.#options
-    if (video.readyState < 2 || video.videoWidth === 0) return null
-    const area = readingArea(
-      video.videoWidth,
-      video.videoHeight,
-      video.clientWidth,
-      video.clientHeight,
-    )
+    const area = this.#area()
+    if (!area) return null
     if (!this.#context) {
       this.#context = document
         .createElement('canvas')

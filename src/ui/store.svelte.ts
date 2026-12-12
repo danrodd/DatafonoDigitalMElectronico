@@ -1,7 +1,14 @@
 // App state for the Svelte UI: the live game plus what is on screen (receipt, balance, toast,
 // auction countdown). Every input goes through the domain; this file only wires results to
 // the screen, sounds, timers and localStorage.
-import { applyCodeFix, type CardId, type CodeFixes, cardFromCode, DEEDS } from '../domain/cards'
+import {
+  applyCodeFix,
+  CARD_CODES,
+  type CardId,
+  type CodeFixes,
+  cardFromCode,
+  DEEDS,
+} from '../domain/cards'
 import { AUCTION_TICK_MS, BALANCE_SCREEN_MS, RECEIPT_MS, TOAST_MS } from '../domain/constants'
 import {
   createGame,
@@ -126,6 +133,11 @@ class Store {
   }
 
   isKnownCode = (code: string): boolean => cardFromCode(code, this.fixes) !== null
+
+  /** Every code that maps to a card (table plus saved fixes), for the decoder worker. */
+  knownCodes = (): string[] => [
+    ...new Set([...Object.keys(CARD_CODES), ...Object.keys(this.fixes)]),
+  ]
 
   press(key: KeyId): void {
     const block = keyBlock(this.game, key)

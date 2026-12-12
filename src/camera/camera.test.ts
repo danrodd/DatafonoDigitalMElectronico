@@ -156,6 +156,72 @@ describe('Camera lifecycle', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
+  it('decodes in the worker: sends the known codes once, then frames, and fires the reply', async () => {
+    vi.useFakeTimers()
+    Object.assign(video, { readyState: 4, videoWidth: 1280, videoHeight: 720 })
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({ close: vi.fn() })),
+    )
+    const sent: { type: string }[] = []
+    const worker = {
+      onmessage: null as ((event: { data: unknown }) => void) | null,
+      onerror: null,
+      terminate: vi.fn(),
+      postMessage(message: { type: string; id?: number }) {
+        sent.push(message)
+        if (message.type === 'frame') {
+          setTimeout(() =>
+            worker.onmessage?.({ data: { id: message.id, code: '..R.R', error: null } }),
+          )
+        }
+      },
+    }
+    const onCode = vi.fn()
+    const cam = camera({
+      onCode,
+      knownCodes: () => ['..R.R'],
+      createWorker: () => worker as unknown as Worker,
+    })
+    await cam.start('environment')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sent.filter((m) => m.type === 'known')).toHaveLength(1)
+    expect(sent.filter((m) => m.type === 'frame').length).toBeGreaterThan(2)
+    expect(onCode).toHaveBeenCalledOnce()
+    expect(onCode).toHaveBeenCalledWith('..R.R')
+    cam.stop()
+  })
+
+  it('reads on the main thread when the worker fails to load', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({ close: vi.fn() })),
+    )
+    let reads = 0
+    Object.defineProperty(video, 'readyState', {
+      get() {
+        reads += 1
+        return 0
+      },
+    })
+    const worker = {
+      onmessage: null,
+      onerror: null as (() => void) | null,
+      terminate: vi.fn(),
+      postMessage: vi.fn(),
+    }
+    const cam = camera({ knownCodes: () => [], createWorker: () => worker as unknown as Worker })
+    await cam.start('environment')
+    await vi.advanceTimersByTimeAsync(100)
+    worker.onerror?.()
+    const before = reads
+    await vi.advanceTimersByTimeAsync(500)
+    expect(worker.terminate).toHaveBeenCalled()
+    expect(reads - before).toBeGreaterThan(3)
+    cam.stop()
+  })
+
   it('reads no frame while paused, and reads again once resumed', async () => {
     vi.useFakeTimers()
     let reads = 0
