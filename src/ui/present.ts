@@ -1,6 +1,6 @@
 // What the terminal says: names, amounts, prompts per pending state, receipts, log lines,
 // refusal messages and which sound to play. Pure functions over domain data; text via t().
-import { type CardId, DEEDS, EVENTS, parseCard } from '../domain/cards'
+import { type CardId, DEEDS, EVENTS, type EventType, parseCard } from '../domain/cards'
 import {
   GO_AMOUNT,
   JAIL_EXIT_FEE,
@@ -44,6 +44,10 @@ export type Sound =
   | 'gate'
   | 'location'
   | 'build'
+  | 'event'
+  | 'swap'
+  | 'rentUp'
+  | 'rentDown'
 
 // ---------- names and amounts ----------
 
@@ -254,6 +258,26 @@ export const VEHICLE_CUE_MS = 1500
 export const CORNER_CUE_MS = 1500
 /** Start money: one cash-in per player, this far apart. */
 export const STAGGER_MS = 1000
+/** An event card: the card turning over, then the cue of its kind, this much later. */
+export const EVENT_REVEAL_MS = 800
+
+/** Cue announcing what an event card does once it is read. */
+const EVENT_KIND_SOUND: Record<EventType, Sound | null> = {
+  both: 'cashIn',
+  move: 'location',
+  swap: 'swap',
+  groupUp: 'rentUp',
+  sideUp: 'rentUp',
+  partyUp: 'rentUp',
+  max: 'rentUp',
+  groupDown: 'rentDown',
+  sideDown: 'rentDown',
+  min: 'rentDown',
+  perProp: 'pay',
+  jail: 'jail',
+  marathon: 'go',
+  none: null,
+}
 /** Time a rolling balance takes to reach its new value. */
 export const ROLL_MS = 1200
 /** The receipt stays at least this long after the last balance has rolled. */
@@ -357,6 +381,13 @@ export function outcome({ state, events, houseMoves }: Result): Outcome {
   if (joined?.type === 'playerToggled') return { ...none, cues: now(VEHICLE_SOUNDS[joined.player]) }
   const noBids = events.find((e) => e.type === 'auctionNoBids')
   if (noBids) return { ...none, toast: eventLine(noBids), cues: now('ok') }
+  const shownEvent = events.find((e) => e.type === 'eventShown')
+  if (shownEvent?.type === 'eventShown') {
+    const kind = EVENT_KIND_SOUND[shownEvent.eventType]
+    const cues: Cue[] = [{ sound: 'event', at: 0 }]
+    if (kind) cues.push({ sound: kind, at: EVENT_REVEAL_MS })
+    return { ...none, cues }
+  }
 
   const shown = events.filter((e) => titleOf(e) !== null || LINE_ONLY.has(e.type))
   const title = shown.map(titleOf).find((x) => x !== null)
@@ -444,6 +475,7 @@ function actingPlayer(events: readonly GameEvent[]): PlayerIndex | null {
       case 'passedGo':
       case 'locationFee':
       case 'releasedOnDoubles':
+      case 'eventBonus':
         return e.player
       case 'paid':
         return e.from
@@ -456,6 +488,7 @@ function cornerSound(events: readonly GameEvent[]): Sound | null {
   for (const e of events) {
     if (e.type === 'passedGo') return 'go'
     if (e.type === 'rentRaised') return 'build'
+    if (e.type === 'propertiesSwapped') return 'swap'
     if (e.type === 'locationFee') return 'location'
     if (e.type === 'releasedOnDoubles') return 'gate'
     if (e.type === 'paid' && e.reason.kind === 'jailExit') return 'gate'

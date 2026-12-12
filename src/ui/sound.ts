@@ -91,6 +91,26 @@ const SYNTH: Record<Sound, Note[]> = {
     ...repeat(3, 0.3, { freq: 180, length: 0.08, wave: 'noise', gain: 0.6, q: 2 }),
     { freq: 1319, at: 0.95, length: 0.25, wave: 'triangle', gain: 0.08 },
   ],
+  // Event card turning over.
+  event: [
+    { freq: 1500, to: 600, at: 0, length: 0.15, wave: 'noise', gain: 0.4, q: 1.5 },
+    { freq: 988, at: 0.25, length: 0.3, wave: 'triangle', gain: 0.07 },
+  ],
+  // Cards shuffled (properties swapping hands).
+  swap: repeat(10, 0.06, { freq: 2400, length: 0.04, wave: 'noise', gain: 0.35, q: 2 }),
+  // Rent going up / down: a rising or falling run.
+  rentUp: seq(
+    [523, 0.1, 'triangle', 0.09],
+    [659, 0.1, 'triangle', 0.09],
+    [784, 0.1, 'triangle', 0.09],
+    [1047, 0.35, 'triangle', 0.1],
+  ),
+  rentDown: seq(
+    [1047, 0.1, 'triangle', 0.09],
+    [784, 0.1, 'triangle', 0.09],
+    [659, 0.1, 'triangle', 0.09],
+    [523, 0.4, 'sawtooth', 0.05],
+  ),
   // Location: something passing by (Doppler whoosh).
   location: [
     { freq: 250, to: 900, at: 0, length: 0.55, wave: 'noise', gain: 0.45, q: 1.5 },
@@ -113,6 +133,8 @@ export const RECORDINGS: Partial<Record<Sound, string>> = {
   gate: 'gate.mp3',
   location: 'location.mp3',
   build: 'build.mp3',
+  event: 'event.mp3',
+  swap: 'swap.mp3',
 }
 
 /** Loudness of the recordings next to the synthesized cues. */

@@ -10,6 +10,7 @@ import {
   CORNER_CUE_MS,
   cashDeltas,
   digits,
+  EVENT_REVEAL_MS,
   eventLine,
   houseMoveLine,
   logItem,
@@ -376,6 +377,18 @@ describe('cue sequences', () => {
       { sound: 'car', at: 0 },
       { sound: 'build', at: VEHICLE_CUE_MS },
     ])
+  })
+
+  it('an event card turns over, then sounds like what it does', () => {
+    const jailCard = scanAll(playing(2), 'E12')
+    expect(jailCard.events[0]).toMatchObject({ type: 'eventShown', eventType: 'jail' })
+    expect(outcome(jailCard).cues).toEqual([
+      { sound: 'event', at: 0 },
+      { sound: 'jail', at: EVENT_REVEAL_MS },
+    ])
+    const info = scanAll(playing(2), 'E10')
+    expect(info.events[0]).toMatchObject({ type: 'eventShown', eventType: 'none' })
+    expect(outcome(info).cues).toEqual([{ sound: 'event', at: 0 }])
   })
 
   it('Location: vehicle, flyby, then the fee', () => {
