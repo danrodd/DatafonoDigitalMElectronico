@@ -36,3 +36,17 @@
     Permissions-Policy = "camera=(self)"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Landing pages: static HTML, one same-origin module and stylesheet, no inline code or styles.
+# Their JSON-LD is a data block (type application/ld+json), which CSP does not treat as a script.
+# "/acerca/*" also matches "/acerca/" itself. Netlify's pretty URLs redirect "/acerca" to
+# "/acerca/" (301); each page's canonical link points at the trailing-slash URL.
+[[headers]]
+  for = "/acerca/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/en/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"

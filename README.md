@@ -43,6 +43,8 @@
 <p align="center">
   <a href="https://datafonom.danrodd.dev/"><strong>Live app</strong></a>
   &nbsp;•&nbsp;
+  <a href="https://datafonom.danrodd.dev/en/about/"><strong>About</strong></a>
+  (<a href="https://datafonom.danrodd.dev/acerca/">ES</a>) &nbsp;•&nbsp;
   <a href="docs/manual.es.md"><strong>Manual (ES)</strong></a>
   &nbsp;•&nbsp;
   <a href="docs/how-it-works.md"><strong>How it works</strong></a>

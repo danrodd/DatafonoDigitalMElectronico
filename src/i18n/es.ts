@@ -375,4 +375,5 @@ export const es = {
   'settings.resetAsk': '¿Seguro? No se puede deshacer.',
   'settings.resetYes': 'Sí, reiniciar',
   'settings.resetNo': 'Cancelar',
+  'settings.about': 'Acerca de este proyecto',
 }

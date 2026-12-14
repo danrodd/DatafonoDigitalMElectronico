@@ -158,6 +158,8 @@
   {/if}
 </section>
 
+<p class="about"><a href="/acerca/">{t('settings.about')}</a></p>
+
 <style>
   section {
     padding: 0.4rem 0 1rem;
@@ -284,5 +286,18 @@
 
   .danger {
     border-bottom: 0;
+  }
+
+  .about {
+    margin: 0;
+    padding: 0.4rem 0 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  .about a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--ink-soft);
   }
 </style>
