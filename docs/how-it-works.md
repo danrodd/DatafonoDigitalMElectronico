@@ -7,7 +7,7 @@ The Hasbro Ultimate Banking unit identifies every card by a small **printed bar 
 | Card code   | 5 slots, a reference marker in the middle, each other slot holds a bar on the left, a bar on the right, or nothing | [1](#1-the-card-bar-code)    |
 | Reader      | Camera frame → black/white → find bars → locate marker → measure slots → verify → code                             | [2](#2-the-reader-pipeline)  |
 | Game engine | Pure state machine: cards and keys in, state changes and receipts out                                              | [3](#3-the-game-engine)      |
-| Data        | Live game in local storage, history in IndexedDB                                                                   | [4](#4-data-and-persistence) |
+| Data        | Live game, settings and code corrections in local storage; nothing leaves the device                               | [4](#4-data-and-persistence) |
 
 ---
 
@@ -167,24 +167,23 @@ Full rules: [PRD §4](PRD.md#4-parity-requirements-from-the-prototype).
 
 ## 4. Data and persistence
 
-| Data                                     | Where                          | Lifetime                   |
-| ---------------------------------------- | ------------------------------ | -------------------------- |
-| Live game, settings, code corrections    | localStorage                   | Survives reloads           |
-| People, finished games, movements, stats | IndexedDB (Dexie)              | Permanent until deleted    |
-| Backup                                   | JSON file exported by the user | Wherever the user keeps it |
+| Data                                  | Where        | Lifetime         |
+| ------------------------------------- | ------------ | ---------------- |
+| Live game, settings, code corrections | localStorage | Survives reloads |
 
-Nothing leaves the device. History access goes through a repository interface, so a cloud backend can be added later without touching the game.
+Nothing leaves the device.
+
+**Planned, not built yet** ([PRD §5.3](PRD.md#53-data-model-indexeddb)): a history of people, finished games and stats in IndexedDB, behind a repository interface, plus a JSON backup the user can export.
 
 ---
 
 ## 5. Code map
 
-| Folder         | Responsibility                          | Depends on         |
-| -------------- | --------------------------------------- | ------------------ |
-| `src/domain/`  | Game rules                              | nothing            |
-| `src/scanner/` | Bar-code decoder                        | nothing            |
-| `src/camera/`  | Camera stream, frames, torch, wake lock | browser            |
-| `src/history/` | People, games, stats, backup            | domain + IndexedDB |
-| `src/ui/`      | Svelte screens                          | everything above   |
+| Folder         | Responsibility                          | Depends on       |
+| -------------- | --------------------------------------- | ---------------- |
+| `src/domain/`  | Game rules                              | nothing          |
+| `src/scanner/` | Bar-code decoder                        | nothing          |
+| `src/camera/`  | Camera stream, frames, torch, wake lock | browser          |
+| `src/ui/`      | Svelte screens                          | everything above |
 
 `domain/` and `scanner/` are pure TypeScript and fully unit-tested; the scanner tests use real photos of the cards in `tests/fixtures/cards/`.
