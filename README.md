@@ -99,7 +99,7 @@ The full rules, step by step, are in the [player manual (ES)](docs/manual.es.md)
 
 Svelte 5 · Vite · TypeScript 6 · Vitest · Biome · PWA (service worker) · localStorage
 
-Requires Node 24+ and pnpm 10 (`corepack enable` picks the pinned version).
+Requires Node 22+ (the version Netlify builds with) and pnpm 10 (`corepack enable` picks the pinned version).
 
 ```bash
 pnpm install
@@ -116,7 +116,7 @@ UI strings live in `src/i18n/`: `es.ts` is the source dictionary and `en.ts` mus
 
 ## Deploy (Netlify)
 
-`netlify.toml` holds everything: `pnpm build`, publish `dist/`, Node 22, and cache headers (the service worker and `index.html` are always revalidated; hashed `assets/` are immutable).
+`netlify.toml` holds everything: `pnpm build`, publish `dist/`, Node 22, cache headers (the service worker and `index.html` are always revalidated; hashed `assets/` are immutable) and one same-origin Content Security Policy for the whole site.
 
 1. Push the repository to GitHub.
 2. In Netlify: **Add new site → Import an existing project**, pick the repository. The settings are read from `netlify.toml`.
@@ -129,7 +129,7 @@ The production build registers `sw.js`, generated at build time from `pwa/sw.js`
 The code is released under the [MIT License](LICENSE). The MIT license covers the code only:
 
 - Sound recordings keep their own licences, listed in [public/sounds/CREDITS.md](public/sounds/CREDITS.md).
-- The Oxanium and Manrope fonts (bundled, and embedded in the banner) are under the SIL Open Font License.
+- The Oxanium and Manrope fonts (bundled, and embedded in the banner) are under the SIL Open Font License 1.1: [Manrope](public/licenses/OFL-Manrope.txt), [Oxanium](public/licenses/OFL-Oxanium.txt).
 - MONOPOLY and the game's cards are trademarks and copyrighted works of Hasbro.
 
 ## Disclaimer

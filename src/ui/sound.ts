@@ -169,6 +169,10 @@ let noise: AudioBuffer | null = null
 const recordings = new Map<Sound, { buffer: AudioBuffer; gain: number }>()
 /** Keeps boosted recordings from clipping; one per context. */
 let limiter: AudioNode | null = null
+/** Volume of the recording playing last; the next recording fades it out. */
+let lastAmp: GainNode | null = null
+/** How long the previous recording takes to fade when the next one starts. */
+const HANDOFF_S = 0.15
 
 /**
  * Creates or resumes the audio context. Call it from a user gesture: browsers keep a context
@@ -210,10 +214,17 @@ function loadRecordings(ctx: AudioContext): void {
 export function play(sound: Sound): void {
   const ctx = context
   if (ctx?.state !== 'running') return
+  const recording = recordings.get(sound)
+  if (recording) {
+    try {
+      playRecording(ctx, recording.buffer, recording.gain)
+      return
+    } catch {
+      // A browser that cannot play the recording still gets the synthesized cue below.
+    }
+  }
   try {
-    const recording = recordings.get(sound)
-    if (recording) playRecording(ctx, recording.buffer, recording.gain)
-    else for (const note of SYNTH[sound]) playNote(ctx, note, ctx.currentTime + 0.01)
+    for (const note of SYNTH[sound]) playNote(ctx, note, ctx.currentTime + 0.01)
   } catch {
     // Audio failure is never the game's problem.
   }
@@ -226,6 +237,13 @@ function playRecording(ctx: AudioContext, buffer: AudioBuffer, gain: number): vo
   amp.gain.value = RECORDING_GAIN * gain
   source.connect(amp).connect(limiterOf(ctx))
   source.start()
+  // Cues of a sequence start before the previous recording ends; fading its tail keeps the
+  // new cue clear (an engine tail under the coins sounded muddy).
+  if (lastAmp?.context === ctx) {
+    lastAmp.gain.setValueAtTime(lastAmp.gain.value, ctx.currentTime)
+    lastAmp.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + HANDOFF_S)
+  }
+  lastAmp = amp
 }
 
 function limiterOf(ctx: AudioContext): AudioNode {

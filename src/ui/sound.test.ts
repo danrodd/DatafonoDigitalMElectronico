@@ -33,8 +33,11 @@ class FakeContext {
     this.oscillators += 1
     return node()
   }
+  gains: ReturnType<typeof node>[] = []
   createGain() {
-    return node()
+    const gain = { ...node(), context: this }
+    this.gains.push(gain)
+    return gain
   }
   createBufferSource() {
     this.noises += 1
@@ -46,6 +49,41 @@ class FakeContext {
   createBuffer(_channels: number, length: number) {
     return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(length) }
   }
+  compressors = 0
+  createDynamicsCompressor() {
+    this.compressors += 1
+    const param = () => ({ value: 0 })
+    return {
+      ...node(),
+      context: this,
+      threshold: param(),
+      knee: param(),
+      ratio: param(),
+      attack: param(),
+      release: param(),
+    }
+  }
+  /** Every recording decodes to the same quiet tone. */
+  decodeAudioData() {
+    const samples = Float32Array.from({ length: 800 }, (_, i) => 0.05 * Math.sin(i / 3))
+    return Promise.resolve({ getChannelData: () => samples })
+  }
+}
+
+/** Unlocks a running context whose recordings have finished loading. */
+async function withRecordings() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    ),
+  )
+  const sound = await loadSound()
+  sound.unlock()
+  const ctx = FakeContext.last as FakeContext
+  ctx.state = 'running'
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+  return { ...sound, ctx }
 }
 
 async function loadSound() {
@@ -121,6 +159,34 @@ describe('sound', () => {
     if (FakeContext.last) FakeContext.last.state = 'running'
     play('press')
     expect(FakeContext.last?.oscillators).toBe(2)
+  })
+
+  it('plays a loaded recording through one shared limiter instead of the synth', async () => {
+    const { play, ctx } = await withRecordings()
+    play('car')
+    play('pay')
+    expect(ctx.oscillators).toBe(0)
+    expect(ctx.noises).toBe(2)
+    expect(ctx.compressors).toBe(1)
+  })
+
+  it('fades out the previous recording when the next one starts, so cues do not pile up', async () => {
+    const { play, ctx } = await withRecordings()
+    play('car')
+    const car = ctx.gains.at(-1)
+    const fade = vi.fn()
+    if (car) car.gain.exponentialRampToValueAtTime = fade
+    play('cashIn')
+    expect(fade).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to the synthesized cue when a recording cannot be played', async () => {
+    const { play, ctx } = await withRecordings()
+    ctx.createDynamicsCompressor = () => {
+      throw new Error('no compressor')
+    }
+    play('car')
+    expect(ctx.oscillators).toBe(4)
   })
 
   it('never throws when audio is broken', async () => {
