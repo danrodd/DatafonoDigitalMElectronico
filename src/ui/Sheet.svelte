@@ -24,6 +24,14 @@
     if (open && !visited.has(tab)) visited = new Set([...visited, tab])
   })
 
+  // Mount every tab while the phone is idle, so the first open of a heavy tab (about 300 card
+  // buttons) does not cost a slow frame at the moment of the tap.
+  $effect(() => {
+    if (typeof requestIdleCallback !== 'function') return
+    const id = requestIdleCallback(() => (visited = new Set(TABS)), { timeout: 3000 })
+    return () => cancelIdleCallback(id)
+  })
+
   $effect(() => {
     if (open && !dialog.open) dialog.showModal()
     if (!open && dialog.open) dialog.close()

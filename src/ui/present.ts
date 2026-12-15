@@ -274,9 +274,12 @@ export type Cue = { sound: Sound; at: number }
 
 /** Each player's vehicle sound, by player index (car, helicopter, yacht, plane). */
 export const VEHICLE_SOUNDS: readonly Sound[] = ['car', 'helicopter', 'yacht', 'plane']
-/** Room left for a vehicle cue, then for a corner cue (Go, gate, flyby), before the next one. */
-export const VEHICLE_CUE_MS = 1500
-export const CORNER_CUE_MS = 1500
+/**
+ * Room left for a vehicle cue, then for a corner cue (Go, gate, flyby), before the next one.
+ * Recordings may overlap a little: waiting for each to end made the balances lag seconds behind.
+ */
+export const VEHICLE_CUE_MS = 900
+export const CORNER_CUE_MS = 900
 /** Start money: one cash-in per player, this far apart. */
 export const STAGGER_MS = 1000
 /** An event card: the card turning over, then the cue of its kind, this much later. */
@@ -300,9 +303,9 @@ const EVENT_KIND_SOUND: Record<EventType, Sound | null> = {
   none: null,
 }
 /** Time a rolling balance takes to reach its new value. */
-export const ROLL_MS = 1200
+export const ROLL_MS = 800
 /** The receipt stays at least this long after the last balance has rolled. */
-export const AFTER_ROLL_MS = 2500
+export const AFTER_ROLL_MS = 2000
 
 export type Outcome = {
   receipt: Receipt | null
@@ -509,7 +512,7 @@ function cornerSound(events: readonly GameEvent[]): Sound | null {
   for (const e of events) {
     if (e.type === 'passedGo') return 'go'
     if (e.type === 'rentRaised') return 'build'
-    if (e.type === 'levelsChanged') return EVENT_KIND_SOUND[EVENTS[e.event]]
+    if (e.type === 'levelsChanged' && e.changed.length > 0) return EVENT_KIND_SOUND[EVENTS[e.event]]
     if (e.type === 'propertiesSwapped') return 'swap'
     if (e.type === 'locationFee') return 'location'
     if (e.type === 'releasedOnDoubles') return 'gate'

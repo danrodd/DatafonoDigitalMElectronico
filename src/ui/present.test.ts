@@ -424,14 +424,15 @@ describe('cue sequences', () => {
 
   it('levels changed by an event card rise or fall audibly, not with a plain ok', () => {
     const state = playing(2)
-    const changed = (event: number) =>
+    const changed = (event: number, moved = [0, 1]) =>
       outcome({
         state,
-        events: [{ type: 'levelsChanged', event, property: 0, changed: [0, 1] }],
+        events: [{ type: 'levelsChanged', event, property: 0, changed: moved }],
         houseMoves: [],
       }).cues.map((c) => c.sound)
     expect(changed(3)).toEqual(['rentUp'])
     expect(changed(12)).toEqual(['rentDown'])
+    expect(changed(3, [])).toEqual(['ok'])
   })
 
   it('Location: vehicle, flyby, then the fee', () => {
