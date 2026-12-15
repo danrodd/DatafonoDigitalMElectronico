@@ -137,3 +137,16 @@ describe('sound', () => {
     expect(() => play('ok')).not.toThrow()
   })
 })
+
+describe('recordingGain', () => {
+  it('brings quiet and loud recordings to the same average loudness, within limits', async () => {
+    const { recordingGain } = await import('./sound')
+    const tone = (amp: number) =>
+      Float32Array.from({ length: 800 }, (_, i) => amp * Math.sin(i / 3))
+    const loud = recordingGain(tone(0.25))
+    const quiet = recordingGain(tone(0.05))
+    expect(quiet / loud).toBeCloseTo(5, 1)
+    expect(recordingGain(new Float32Array(800))).toBe(1)
+    expect(recordingGain(tone(0.0001))).toBeLessThanOrEqual(8)
+  })
+})

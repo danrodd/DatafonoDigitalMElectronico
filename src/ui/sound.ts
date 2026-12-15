@@ -139,6 +139,22 @@ export const RECORDINGS: Partial<Record<Sound, string>> = {
 
 /** Loudness of the recordings next to the synthesized cues. */
 const RECORDING_GAIN = 0.8
+/** Average (RMS) level every recording is brought to: about that of the vehicle sounds. */
+const TARGET_RMS = 0.18
+const MIN_GAIN = 0.25
+const MAX_GAIN = 8
+
+/**
+ * Gain that brings a recording to TARGET_RMS. The files come from different sources: coins and
+ * chains were about 14 dB quieter than the engines and got lost on a phone speaker.
+ */
+export function recordingGain(samples: Float32Array): number {
+  let sum = 0
+  for (const x of samples) sum += x * x
+  const rms = Math.sqrt(sum / (samples.length || 1))
+  if (rms === 0) return 1
+  return Math.min(MAX_GAIN, Math.max(MIN_GAIN, TARGET_RMS / rms))
+}
 
 let context: AudioContext | null = null
 const readyListeners = new Set<(ready: boolean) => void>()
@@ -150,7 +166,9 @@ export function onAudioReady(listener: (ready: boolean) => void): () => void {
   return () => readyListeners.delete(listener)
 }
 let noise: AudioBuffer | null = null
-const recordings = new Map<Sound, AudioBuffer>()
+const recordings = new Map<Sound, { buffer: AudioBuffer; gain: number }>()
+/** Keeps boosted recordings from clipping; one per context. */
+let limiter: AudioNode | null = null
 
 /**
  * Creates or resumes the audio context. Call it from a user gesture: browsers keep a context
@@ -182,7 +200,7 @@ function loadRecordings(ctx: AudioContext): void {
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject()))
       .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => {
-        recordings.set(sound, buffer)
+        recordings.set(sound, { buffer, gain: recordingGain(buffer.getChannelData(0)) })
       })
       .catch(() => undefined)
   }
@@ -194,20 +212,33 @@ export function play(sound: Sound): void {
   if (ctx?.state !== 'running') return
   try {
     const recording = recordings.get(sound)
-    if (recording) playRecording(ctx, recording)
+    if (recording) playRecording(ctx, recording.buffer, recording.gain)
     else for (const note of SYNTH[sound]) playNote(ctx, note, ctx.currentTime + 0.01)
   } catch {
     // Audio failure is never the game's problem.
   }
 }
 
-function playRecording(ctx: AudioContext, buffer: AudioBuffer): void {
+function playRecording(ctx: AudioContext, buffer: AudioBuffer, gain: number): void {
   const source = ctx.createBufferSource()
   const amp = ctx.createGain()
   source.buffer = buffer
-  amp.gain.value = RECORDING_GAIN
-  source.connect(amp).connect(ctx.destination)
+  amp.gain.value = RECORDING_GAIN * gain
+  source.connect(amp).connect(limiterOf(ctx))
   source.start()
+}
+
+function limiterOf(ctx: AudioContext): AudioNode {
+  if (limiter?.context === ctx) return limiter
+  const node = ctx.createDynamicsCompressor()
+  node.threshold.value = -12
+  node.knee.value = 0
+  node.ratio.value = 20
+  node.attack.value = 0
+  node.release.value = 0.15
+  node.connect(ctx.destination)
+  limiter = node
+  return node
 }
 
 function playNote(ctx: AudioContext, note: Note, start: number): void {

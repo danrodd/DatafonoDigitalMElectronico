@@ -422,6 +422,18 @@ describe('cue sequences', () => {
     expect(outcome(info).cues).toEqual([{ sound: 'event', at: 0 }])
   })
 
+  it('levels changed by an event card rise or fall audibly, not with a plain ok', () => {
+    const state = playing(2)
+    const changed = (event: number) =>
+      outcome({
+        state,
+        events: [{ type: 'levelsChanged', event, property: 0, changed: [0, 1] }],
+        houseMoves: [],
+      }).cues.map((c) => c.sound)
+    expect(changed(3)).toEqual(['rentUp'])
+    expect(changed(12)).toEqual(['rentDown'])
+  })
+
   it('Location: vehicle, flyby, then the fee', () => {
     const out = outcome(scanAll(pressKey(playing(2), 'location').state, 'B1'))
     expect(out.cues.map((c) => c.sound)).toEqual(['car', 'location', 'pay'])

@@ -509,6 +509,7 @@ function cornerSound(events: readonly GameEvent[]): Sound | null {
   for (const e of events) {
     if (e.type === 'passedGo') return 'go'
     if (e.type === 'rentRaised') return 'build'
+    if (e.type === 'levelsChanged') return EVENT_KIND_SOUND[EVENTS[e.event]]
     if (e.type === 'propertiesSwapped') return 'swap'
     if (e.type === 'locationFee') return 'location'
     if (e.type === 'releasedOnDoubles') return 'gate'
