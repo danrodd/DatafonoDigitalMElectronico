@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Ajustes: sound, deed editor, event code correction and full reset.
+  // Ajustes: sound, language, deed editor, event code correction and full reset.
   import { ALL_CARDS, type CardId, parseCard } from '../domain/cards'
-  import { t } from '../i18n'
+  import { getLocale, t } from '../i18n'
+  import type { Locale } from '../i18n/locale'
   import { eventName, groupOf, money, propertyName } from './present'
   import { MAX_DEED_VALUE, store } from './store.svelte'
 
@@ -20,6 +21,12 @@
     openDeeds = next
   }
   const fixCount = $derived(Object.keys(store.fixes).length)
+
+  /** Each language is named in itself, so it can be found whatever the current one is. */
+  const LANGUAGES: { id: Locale; label: string }[] = [
+    { id: 'es', label: 'Español' },
+    { id: 'en', label: 'English' },
+  ]
 
   $effect(() => {
     if (store.lastEvent) pick = store.lastEvent.id
@@ -47,6 +54,28 @@
       <span>{store.settings.sound ? t('settings.on') : t('settings.off')}</span>
     </button>
   </div>
+</section>
+
+<section>
+  <div class="line">
+    <span aria-hidden="true">{t('settings.language')}</span>
+    <fieldset class="segmented">
+      <legend class="visually-hidden">{t('settings.language')}</legend>
+      {#each LANGUAGES as { id, label } (id)}
+        <button
+          type="button"
+          lang={id}
+          aria-pressed={getLocale() === id}
+          onclick={() => store.setSettings({ language: id })}
+        >
+          {label}
+        </button>
+      {/each}
+    </fieldset>
+  </div>
+  {#if store.settings.language === null}
+    <p class="muted hint">{t('settings.languageAuto')}</p>
+  {/if}
 </section>
 
 <section>
@@ -158,7 +187,7 @@
   {/if}
 </section>
 
-<p class="about"><a href="/acerca/">{t('settings.about')}</a></p>
+<p class="about"><a href={t('settings.aboutHref')}>{t('settings.about')}</a></p>
 
 <style>
   section {
@@ -247,6 +276,33 @@
     background: var(--ok);
     border-color: var(--ok);
     color: #fff;
+  }
+
+  .segmented {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .segmented button {
+    min-height: 2.5rem;
+    padding: 0 0.9rem;
+    border: 0;
+    background: var(--paper);
+    font-weight: 700;
+  }
+
+  .segmented button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .hint {
+    margin: 0.4rem 0 0;
   }
 
   details {

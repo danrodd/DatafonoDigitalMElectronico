@@ -4,12 +4,19 @@ import type { Facing } from '../camera/camera'
 import { ALL_CARDS, type CardId, type CodeFixes, DEEDS, EVENTS } from '../domain/cards'
 import { PLAYER_COUNT } from '../domain/constants'
 import { createGame, type GameState } from '../domain/state'
+import { isLocale, type Locale } from '../i18n/locale'
 
 export const STORAGE_KEY = 'monopoly-terminal'
 const VERSION = 1
 
-export type Settings = { sound: boolean; camera: boolean; facing: Facing }
-export const DEFAULT_SETTINGS: Settings = { sound: true, camera: false, facing: 'environment' }
+/** `language: null` follows the phone language; saves from before it existed read as null. */
+export type Settings = { sound: boolean; camera: boolean; facing: Facing; language: Locale | null }
+export const DEFAULT_SETTINGS: Settings = {
+  sound: true,
+  camera: false,
+  facing: 'environment',
+  language: null,
+}
 
 export type Saved = { game: GameState; fixes: CodeFixes; settings: Settings }
 
@@ -146,5 +153,6 @@ function readSettings(s: unknown): Settings {
     sound: isBool(o.sound) ? o.sound : DEFAULT_SETTINGS.sound,
     camera: isBool(o.camera) ? o.camera : DEFAULT_SETTINGS.camera,
     facing: o.facing === 'user' || o.facing === 'environment' ? o.facing : DEFAULT_SETTINGS.facing,
+    language: isLocale(o.language) ? o.language : DEFAULT_SETTINGS.language,
   }
 }

@@ -3,6 +3,7 @@ import { RECEIPT_LONG_MS, RECEIPT_MS } from '../domain/constants'
 import { createGame, type GameEvent, type GameState, type RefusalReason } from '../domain/state'
 import { closeAuction, pressKey, sendToJail, startGame, surrender, undo } from '../domain/terminal'
 import { own, playing, scanAll, withCash } from '../domain/testing'
+import { setLocale } from '../i18n'
 import type { BlockReason } from './controls'
 import {
   AFTER_ROLL_MS,
@@ -15,6 +16,7 @@ import {
   houseMoveLine,
   logItem,
   money,
+  nameFit,
   outcome,
   prompt,
   propertyOf,
@@ -61,6 +63,36 @@ describe('money', () => {
     expect(money(1500)).toBe('M1.500')
     expect(money(1234567)).toBe('M1.234.567')
     expect(money(-100)).toBe('−M100')
+  })
+
+  it('writes M amounts with English thousands commas in English', () => {
+    setLocale('en')
+    try {
+      expect(money(1500)).toBe('M1,500')
+      expect(money(15000000)).toBe('M15,000,000')
+      expect(money(-100)).toBe('−M100')
+      expect(digits(-1234, true)).toBe('−1,234')
+      expect(digits(1234, true)).toBe('+1,234')
+    } finally {
+      setLocale('es')
+    }
+  })
+})
+
+describe('nameFit', () => {
+  it('keeps Spanish names full size: the browser hyphenates them at syllables', () => {
+    expect(nameFit('Avenida Mediterráneo', 'es')).toBe(1)
+  })
+
+  it('keeps English names whose words fit the narrowest card', () => {
+    expect(nameFit('Park Place', 'en')).toBe(1)
+    expect(nameFit('Boardwalk', 'en')).toBe(1)
+    expect(nameFit('Connecticut Avenue', 'en')).toBe(1)
+  })
+
+  it('shrinks English names with a word too long to fit, longest word first', () => {
+    expect(nameFit('Pennsylvania Avenue', 'en')).toBeCloseTo(11 / 12)
+    expect(nameFit('Mediterranean Avenue', 'en')).toBeCloseTo(11 / 13)
   })
 })
 

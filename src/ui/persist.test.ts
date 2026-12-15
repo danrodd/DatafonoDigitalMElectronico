@@ -53,6 +53,16 @@ describe('persistence', () => {
     expect(restore(JSON.stringify(raw)).fixes).toEqual({})
   })
 
+  it('keeps a chosen language and reads saves without one as "follow the phone"', () => {
+    const raw = JSON.parse(serialize({ game: createGame(), fixes: {}, settings: DEFAULT_SETTINGS }))
+    raw.settings = { ...raw.settings, language: 'en' }
+    expect(restore(JSON.stringify(raw)).settings.language).toBe('en')
+    delete raw.settings.language
+    expect(restore(JSON.stringify(raw)).settings.language).toBeNull()
+    raw.settings.language = 'pt'
+    expect(restore(JSON.stringify(raw)).settings.language).toBeNull()
+  })
+
   it('fills missing or wrong settings with defaults', () => {
     const raw = JSON.parse(serialize({ game: createGame(), fixes: {}, settings: DEFAULT_SETTINGS }))
     raw.settings = { sound: false, facing: 'sideways' }

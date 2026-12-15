@@ -355,6 +355,8 @@ export const es = {
   'settings.sound': 'Sonido',
   'settings.on': 'Activado',
   'settings.off': 'Desactivado',
+  'settings.language': 'Idioma',
+  'settings.languageAuto': 'Sigue el idioma del teléfono hasta que elija uno.',
   'settings.deeds': 'Editor de títulos',
   'settings.deedsHelp': 'Precio y los cinco alquileres de cada propiedad, como en sus tarjetas.',
   'settings.price': 'Precio',
@@ -376,4 +378,5 @@ export const es = {
   'settings.resetYes': 'Sí, reiniciar',
   'settings.resetNo': 'Cancelar',
   'settings.about': 'Acerca de este proyecto',
+  'settings.aboutHref': '/acerca/',
 }

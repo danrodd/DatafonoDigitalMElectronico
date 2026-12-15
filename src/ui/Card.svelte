@@ -10,13 +10,14 @@
   // name and, for deeds, the 5-row rent table. `mini` drops the table (manual card grid),
   // `compact` fits the LCD, `full` is the real-size card for the side panel.
   import { type CardId, parseCard } from '../domain/cards'
-  import { t } from '../i18n'
+  import { getLocale, t } from '../i18n'
   import {
     bankCardNumber,
     cardName,
     eventName,
     eventTypeName,
     groupOf,
+    nameFit,
     playerName,
     propertyName,
   } from './present'
@@ -62,7 +63,7 @@
   <span class="frame">
     <span class="ribbon"></span>
     <span class="hex num">{number}</span>
-    <span class="name">{name}</span>
+    <span class="name" style:--fit={nameFit(name, getLocale())}>{name}</span>
     {#if card.kind === 'bank'}
       <span class="body vehicle"
         ><Token player={card.player} size={size === 'mini' ? 48 : 120} /></span
@@ -165,7 +166,7 @@
   .name {
     position: relative;
     margin: 112px 16px 0;
-    font-size: 30px;
+    font-size: calc(30px * var(--fit, 1));
     font-weight: 800;
     line-height: 0.95;
     letter-spacing: -0.02em;
@@ -319,7 +320,7 @@
 
   .compact .name {
     margin: 36px 42px 0 8px;
-    font-size: 13px;
+    font-size: calc(13px * var(--fit, 1));
   }
 
   .compact .head {
@@ -375,7 +376,7 @@
 
   .mini .name {
     margin: auto 7px 8px;
-    font-size: 11px;
+    font-size: calc(11px * var(--fit, 1));
     line-height: 1;
   }
 

@@ -61,7 +61,7 @@
             "applicationCategory": "GameApplication",
             "operatingSystem": "Any (web browser)",
             "browserRequirements": "A modern browser with camera access (HTTPS)",
-            "inLanguage": "es",
+            "inLanguage": ["es", "en"],
             "isAccessibleForFree": true,
             "image": "https://datafonom.danrodd.dev/og.png",
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -93,7 +93,15 @@
                 "name": "Does it work with my cards? Which edition do I need?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "It works with Monopoly Ultimate Banking (Hasbro B6677, sold in Spanish as Monopoly Banco Electrónico), the edition whose 49 cards carry a bar-code strip: 4 bank cards, 22 property cards and 23 event cards. Other electronic banking editions use different cards and are not supported. If an event card reads as another one, you can correct it in Ajustes (Settings), and a damaged card can be entered with the manual card buttons."
+                  "text": "It works with Monopoly Ultimate Banking (Hasbro B6677, sold in Spanish as Monopoly Banco Electrónico), the edition whose 49 cards carry a bar-code strip: 4 bank cards, 22 property cards and 23 event cards. Other electronic banking editions use different cards and are not supported. If an event card reads as another one, you can correct it in Settings, and a damaged card can be entered with the manual card buttons."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which languages is the app in?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Spanish and English. It follows your phone language automatically, and you can change it in Settings. The player manual is in Spanish only."
                 }
               },
               {
@@ -164,10 +172,6 @@
             find. This app runs the bank instead: it reads the same cards with the camera and
             handles money, properties, rent and debts.
           </p>
-          <!-- App language notice: remove this element once the app ships in English. -->
-          <p class="lang-note" id="app-language-note">
-            The app is in Spanish for now. An English version is coming.
-          </p>
           <div class="actions">
             <a class="key" href="/">
               Open the app
@@ -226,7 +230,7 @@
               <h3>Register the players</h3>
               <p>
                 Show the bar-code strip of each player's bank card to the camera (2 to 4 players)
-                and press Empezar (Start). Everyone gets M1,500.
+                and press Start. Everyone gets M1,500.
               </p>
             </li>
             <li>
@@ -328,8 +332,15 @@
                 Banco Electrónico), the edition whose 49 cards carry a bar-code strip: 4 bank cards,
                 22 property cards and 23 event cards. Other electronic banking editions use
                 different cards and are not supported. If an event card reads as another one, you
-                can correct it in Ajustes (Settings), and a damaged card can be entered with the
-                manual card buttons.
+                can correct it in Settings, and a damaged card can be entered with the manual card
+                buttons.
+              </p>
+            </details>
+            <details>
+              <summary>Which languages is the app in?</summary>
+              <p>
+                Spanish and English. It follows your phone language automatically, and you can
+                change it in Settings. The player manual is in Spanish only.
               </p>
             </details>
             <details>

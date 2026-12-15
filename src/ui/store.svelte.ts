@@ -18,7 +18,8 @@ import {
   type Result,
 } from '../domain/state'
 import * as terminal from '../domain/terminal'
-import { t } from '../i18n'
+import { setLocale, t } from '../i18n'
+import { pickLocale } from '../i18n/locale'
 import { clockStep, type HardKey, hardKey, KEYS, type KeyId, keyBlock, MENU_KEYS } from './controls'
 import {
   DEFAULT_SETTINGS,
@@ -51,6 +52,15 @@ const ERROR_VIBRATION = [70, 50, 70]
 const SOUND_GAP_MS = 110
 /** Largest price or rent accepted when editing a deed. */
 export const MAX_DEED_VALUE = 99_999
+
+/** The phone's preferred language, if the browser exposes one. */
+function phoneLanguage(): string | undefined {
+  try {
+    return navigator.languages?.[0] ?? navigator.language
+  } catch {
+    return undefined
+  }
+}
 
 function readStorage(): string | null {
   try {
@@ -115,6 +125,7 @@ class Store {
     this.game = saved.game
     this.fixes = saved.fixes
     this.settings = saved.settings
+    this.#applyLanguage()
     if (this.game.pending.kind === 'auction') this.#startClock()
   }
 
@@ -276,6 +287,7 @@ class Store {
 
   setSettings(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch }
+    if ('language' in patch) this.#applyLanguage()
     this.#save()
   }
 
@@ -329,6 +341,10 @@ class Store {
   }
 
   // ---------- internals ----------
+
+  #applyLanguage(): void {
+    setLocale(pickLocale(this.settings.language, phoneLanguage()))
+  }
 
   /** Returns false when the result is a refusal (state unchanged). */
   #apply(result: Result, soundDelay = 0): boolean {

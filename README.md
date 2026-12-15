@@ -84,6 +84,7 @@ The full rules, step by step, are in the [player manual (ES)](docs/manual.es.md)
 - **Undo**, receipts and a game log.
 - **Sound cues** for payments, vehicles and events.
 - **Saves the game** on the device, so closing the app does not lose it.
+- **Spanish and English:** follows the phone language automatically; switch it any time in Settings.
 - **Installable PWA** that works fully offline. No account, no tracking.
 
 ## Docs
@@ -111,7 +112,7 @@ pnpm build   # production build in dist/
 
 On a phone: `pnpm dev --host` serves HTTPS (self-signed, accept the warning) on the LAN, which the camera requires.
 
-UI strings live in `src/i18n/` (Spanish is the source; add `en.ts` typed as `Messages` for English).
+UI strings live in `src/i18n/`: `es.ts` is the source dictionary and `en.ts` must define the same keys (typed as `Messages`, checked by a test). The active locale is reactive, so a language switch updates the UI live.
 
 ## Deploy (Netlify)
 

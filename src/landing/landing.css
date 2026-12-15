@@ -222,32 +222,6 @@ h1 > span {
   color: var(--ink-2);
 }
 
-.lang-note {
-  display: flex;
-  gap: 0.6rem;
-  align-items: baseline;
-  max-width: 34rem;
-  margin: 1.2rem 0 0;
-  padding: 0.7rem 0.9rem;
-  border-radius: 10px;
-  background: var(--lcd);
-  color: var(--lcd-ink);
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.lang-note::before {
-  content: "ES";
-  flex: none;
-  padding: 0.05rem 0.4rem;
-  border: 1.5px solid currentColor;
-  border-radius: 5px;
-  font-family: var(--num);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

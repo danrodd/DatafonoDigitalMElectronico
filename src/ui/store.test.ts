@@ -21,13 +21,17 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
   }
 }
 
-/** A fresh store module reading `game` (if any) from storage. */
-async function loadStore(game?: GameState) {
-  const saved = game ? serialize({ game, fixes: {}, settings: DEFAULT_SETTINGS }) : undefined
+/** A fresh store module reading `game` (if any) from storage, on a phone set to `language`. */
+async function loadStore(game?: GameState, language = 'es-CO', settings = DEFAULT_SETTINGS) {
+  const saved = game ? serialize({ game, fixes: {}, settings }) : undefined
   vi.stubGlobal('localStorage', memoryStorage(saved ? { [STORAGE_KEY]: saved } : {}))
+  vi.stubGlobal('navigator', { language, languages: [language] })
   vi.resetModules()
   return (await import('./store.svelte')).store
 }
+
+/** The i18n module instance the freshly loaded store uses. */
+const activeLocale = async () => (await import('../i18n')).getLocale()
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -80,6 +84,28 @@ describe('startup', () => {
     expect(store.game).toEqual(createGame())
     expect(store.settings).toEqual(settings)
     expect(store.fixes).toEqual(fixes)
+  })
+})
+
+describe('language', () => {
+  it('follows the phone language when none was chosen', async () => {
+    await loadStore(undefined, 'en-US')
+    expect(await activeLocale()).toBe('en')
+    await loadStore(undefined, 'es-CO')
+    expect(await activeLocale()).toBe('es')
+  })
+
+  it('lets the saved choice win over the phone language', async () => {
+    await loadStore(playing(2), 'es-CO', { ...DEFAULT_SETTINGS, language: 'en' })
+    expect(await activeLocale()).toBe('en')
+  })
+
+  it('switches live and remembers the choice', async () => {
+    const store = await loadStore(undefined, 'es-CO')
+    store.setSettings({ language: 'en' })
+    expect(await activeLocale()).toBe('en')
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(saved.settings.language).toBe('en')
   })
 })
 

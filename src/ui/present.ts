@@ -20,8 +20,9 @@ import {
   type Result,
   rentDue,
 } from '../domain/state'
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 import type { es } from '../i18n/es'
+import type { Locale } from '../i18n/locale'
 import type { BlockReason } from './controls'
 
 type MsgKey = keyof typeof es
@@ -51,7 +52,11 @@ export type Sound =
 
 // ---------- names and amounts ----------
 
-const grouped = (amount: number) => String(Math.abs(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+/** Thousands separator per locale: Spanish M1.500, English (en-US) M1,500. */
+const SEPARATOR = { es: '.', en: ',' } as const
+
+const grouped = (amount: number) =>
+  String(Math.abs(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, SEPARATOR[getLocale()])
 
 export function money(amount: number): string {
   return `${amount < 0 ? '−' : ''}M${grouped(amount)}`
@@ -66,6 +71,22 @@ export function digits(amount: number, signed = false): string {
 export const playerName = (p: PlayerIndex) => t(`token.${p}` as MsgKey)
 export const propertyName = (p: PropertyIndex) => t(`property.${p}` as MsgKey)
 export const eventName = (e: number) => t(`event.${e}` as MsgKey)
+
+/**
+ * Longest word, in letters, that fits on one line of the narrowest card (mini tile). Measured in
+ * the browser: 12-letter words like "neighborhood" overflow by a pixel, 11-letter ones fit.
+ */
+const CARD_WORD_CHARS = 11
+
+/**
+ * Font scale for a card name. Browsers hyphenate Spanish at syllables, but many lack English
+ * hyphenation, so an English word too long for the card would break mid-letter: shrink it instead.
+ */
+export function nameFit(name: string, locale: Locale): number {
+  if (locale === 'es') return 1
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length))
+  return Math.min(1, CARD_WORD_CHARS / longest)
+}
 
 /** "a Auto" / "al banco": the receiving side of a payment. */
 const toParty = (p: Party) =>
