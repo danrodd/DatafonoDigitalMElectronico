@@ -23,13 +23,14 @@
   const lastLine = $derived(game.log[0] ? eventLine(game.log[0]) : null)
   const showRows = $derived(game.phase === 'setup' || (pending.kind === 'idle' && !game.debt))
 
-  const MENU_AMOUNT: Partial<Record<KeyId, string>> = {
+  // Derived, not const: digits() reads the locale's thousands separator, so it follows a switch.
+  const menuAmount: Partial<Record<KeyId, string>> = $derived({
     go: digits(GO_AMOUNT, true),
     jail: digits(-JAIL_EXIT_FEE),
     location: digits(-LOCATION_FEE),
     auction: '⇄',
     undo: '↶',
-  }
+  })
   const menuKeys = $derived(MENU_KEYS.filter((k) => k !== 'undo' || game.undo !== null))
 
   const deedId = (k: number) => `P${k + 1}` as CardId
@@ -73,7 +74,7 @@
           onclick={() => store.pickMenu(key)}
         >
           <b>{t(`key.${key}`)}</b>
-          <span class="num amt">{MENU_AMOUNT[key]}</span>
+          <span class="num amt">{menuAmount[key]}</span>
         </button>
       {/each}
     </fieldset>

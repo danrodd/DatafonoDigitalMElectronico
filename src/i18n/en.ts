@@ -1,6 +1,9 @@
 import type { Messages } from './index'
 
-/** English UI strings. Property names are the official US board names. */
+/**
+ * English UI strings. Property names are the official US board names.
+ * Terms: a "deed" is the card you show or hand over; a "property" is what a player owns.
+ */
 export const en: Messages = {
   'app.title': 'Datáfono Digital M Electrónico',
   'app.menu': 'Menu',
@@ -75,10 +78,10 @@ export const en: Messages = {
   'eventType.both': 'Money for two',
   'eventType.move': 'Move',
   'eventType.swap': 'Swap',
-  'eventType.groupUp': 'Set up',
-  'eventType.groupDown': 'Set down',
-  'eventType.sideUp': 'Side up',
-  'eventType.sideDown': 'Side down',
+  'eventType.groupUp': 'Set level up',
+  'eventType.groupDown': 'Set level down',
+  'eventType.sideUp': 'Side level up',
+  'eventType.sideDown': 'Side level down',
   'eventType.partyUp': 'Party',
   'eventType.max': 'Maximum',
   'eventType.min': 'Minimum',
@@ -166,13 +169,15 @@ export const en: Messages = {
   'line.newGameSamePlayers': 'New game with the same players',
   'line.bought': '{player} buys {property} for {amount}',
   'line.boughtAuction': '{player} wins the auction for {property} at {amount}',
-  'line.setBonus': '{group} set complete: +{levels} levels',
+  'line.setBonus': '{group} set complete: +{count} levels',
+  'line.setBonus.one': '{group} set complete: +{count} level',
   'line.rentRaised': '{player} raises {property} to level {level}',
   'line.ownerInJail': '{owner} is in Jail: {payer} does not pay for {property}',
   'line.paidRent': '{from} pays {amount} rent {to} for {property}',
   'line.paidRentMarathon': '{from} pays {amount} rent {to} for {property} (marathon)',
   'line.paidJailExit': '{from} pays {amount} to get out of Jail',
   'line.paidPerProperty': '{from} pays {amount} to the bank for {count} properties',
+  'line.paidPerProperty.one': '{from} pays {amount} to the bank for {count} property',
   'line.shortfall': '{debtor} cannot pay in full: owes {amount} {creditor}',
   'line.passedGo': '{player} collects {amount} for passing GO',
   'line.locationFee': '{player} pays {amount} for Location',
@@ -180,6 +185,7 @@ export const en: Messages = {
   'line.marathon': 'Marathon: the next {rents} rents at level 1',
   'line.sentToJail': '{player} goes to Jail',
   'line.levelsChanged': '{event}: {count} properties change',
+  'line.levelsChanged.one': '{event}: {count} property changes',
   'line.levelsUnchanged': '{event}: no property changes',
   'line.propertiesSwapped': '{a} goes to {ownerB} and {b} goes to {ownerA}',
   'line.surrendered': '{from} hands over {property} {to}',
@@ -204,8 +210,6 @@ export const en: Messages = {
   'house.down': '{property}: down to level {level}',
   'house.remove': '{property}: remove the house',
   'receipt.undoReminder': 'Put houses and cards back where they were on the board.',
-  'receipt.houses': 'Houses on the board',
-  'receipt.next': 'Next',
   'receipt.close': 'Close receipt',
 
   // Screen prompts
@@ -215,6 +219,7 @@ export const en: Messages = {
   'prompt.idle': 'Game in progress',
   'prompt.idleDetail': 'Show a card',
   'prompt.marathon': 'Marathon: {count} rents at level 1',
+  'prompt.marathon.one': 'Marathon: {count} rent at level 1',
   'prompt.free': 'Unowned. Buyer’s bank card, or ✕ to auction.',
   'prompt.owned': 'Owned by {owner}, level {level}. The visitor pays; the owner raises the level.',
   'prompt.ownedMove':
@@ -331,7 +336,7 @@ export const en: Messages = {
   'lcd.level': 'Level {level}',
   'lcd.free': 'Unowned',
   'lcd.surrender': 'Tap a deed to hand it over',
-  'slot.aim': 'Bar strip inside the box',
+  'slot.aim': 'Bar-code strip inside the box',
   'slot.cards': 'Cards',
   'panel.log': 'Activity',
   'panel.players': 'Balances',

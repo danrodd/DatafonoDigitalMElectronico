@@ -162,7 +162,7 @@ export function eventLine(e: GameEvent): string {
         amount: money(e.price),
       })
     case 'setBonus':
-      return t('line.setBonus', { group: t(`group.${e.group}`), levels: e.levels })
+      return t('line.setBonus', { group: t(`group.${e.group}`), count: e.levels })
     case 'rentRaised':
       return t('line.rentRaised', {
         player: playerName(e.player),

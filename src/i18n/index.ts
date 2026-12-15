@@ -8,12 +8,21 @@ export type Params = Record<string, string | number>
 /** Every locale must define the same keys as the Spanish source dictionary. */
 export type Messages = Record<keyof typeof es, string>
 
-// ponytail: plain {placeholder} replacement, no plural/ICU rules; add a library if real plurals are needed
+/**
+ * Plain {placeholder} replacement. Singular: when `count` is 1 and the key has a `<key>.one`
+ * variant, that variant is used ("1 property" / "2 properties").
+ * ponytail: one/other only, enough for Spanish and English; use Intl.PluralRules if a language with
+ * more plural forms is added.
+ */
 export function createTranslator<M extends Record<string, string>>(messages: M) {
-  return (key: keyof M, params: Params = {}): string =>
-    messages[key].replace(/\{(\w+)\}/g, (match, name: string) =>
+  return (key: keyof M, params: Params = {}): string => {
+    const one = `${String(key)}.one`
+    const message =
+      params.count === 1 && Object.hasOwn(messages, one) ? messages[one] : messages[key]
+    return message.replace(/\{(\w+)\}/g, (match, name: string) =>
       Object.hasOwn(params, name) ? String(params[name]) : match,
     )
+  }
 }
 
 const translators: Record<Locale, ReturnType<typeof createTranslator<Messages>>> = {

@@ -9,6 +9,8 @@ const messages = {
   joined: '{name} se une a la partida',
   paid: '{name} paga {amount}',
   builtin: 'Valor {toString}',
+  items: '{count} propiedades',
+  'items.one': '{count} propiedad',
 }
 
 describe('createTranslator', () => {
@@ -32,6 +34,15 @@ describe('createTranslator', () => {
 
   it('ignores inherited object keys such as toString', () => {
     expect(t('builtin')).toBe('Valor {toString}')
+  })
+
+  it('uses the .one variant when count is 1', () => {
+    expect(t('items', { count: 1 })).toBe('1 propiedad')
+  })
+
+  it('keeps the base message for any other count', () => {
+    expect(t('items', { count: 0 })).toBe('0 propiedades')
+    expect(t('items', { count: 2 })).toBe('2 propiedades')
   })
 })
 
