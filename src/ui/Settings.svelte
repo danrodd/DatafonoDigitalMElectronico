@@ -1,8 +1,10 @@
 <script lang="ts">
-  // Ajustes: sound, language, deed editor, event code correction and full reset.
+  // Ajustes: sound, language, start money, deed editor, event code correction and full reset.
   import { ALL_CARDS, type CardId, parseCard } from '../domain/cards'
+  import { START_MONEY } from '../domain/constants'
   import { getLocale, t } from '../i18n'
   import type { Locale } from '../i18n/locale'
+  import { isStartMoney, START_MONEY_MAX } from './persist'
   import { eventName, groupOf, money, propertyName } from './present'
   import { MAX_DEED_VALUE, store } from './store.svelte'
 
@@ -31,6 +33,13 @@
   $effect(() => {
     if (store.lastEvent) pick = store.lastEvent.id
   })
+
+  /** Saves a valid start money; anything else puts the current value back in the field. */
+  function editStartMoney(input: HTMLInputElement) {
+    const value = Number(input.value)
+    if (isStartMoney(value)) store.setSettings({ startMoney: value })
+    else input.value = String(store.settings.startMoney)
+  }
 
   function edit(property: number, field: number, input: HTMLInputElement) {
     if (!store.setDeed(property, field, Number(input.value))) {
@@ -79,6 +88,53 @@
 </section>
 
 <section>
+  <label class="line">
+    <span>{t('settings.startMoney')}</span>
+    <input
+      class="money-input"
+      type="number"
+      inputmode="numeric"
+      min="1"
+      max={START_MONEY_MAX}
+      step="50"
+      name="start-money"
+      value={store.settings.startMoney}
+      onchange={(e) => editStartMoney(e.currentTarget)}
+    >
+  </label>
+  <p class="muted hint">
+    {t('settings.startMoneyHelp', { amount: money(START_MONEY) })}
+  </p>
+</section>
+
+<section>
+  <h3>{t('settings.reset')}</h3>
+  <p class="muted">{t('settings.resetHelp')}</p>
+  {#if confirmReset}
+    <p><b>{t('settings.resetAsk')}</b></p>
+    <div class="line">
+      <button
+        type="button"
+        class="btn red"
+        onclick={() => {
+          store.reset()
+          confirmReset = false
+        }}
+      >
+        {t('settings.resetYes')}
+      </button>
+      <button type="button" class="btn ghost" onclick={() => (confirmReset = false)}>
+        {t('settings.resetNo')}
+      </button>
+    </div>
+  {:else}
+    <button type="button" class="btn red" onclick={() => (confirmReset = true)}>
+      {t('settings.reset')}
+    </button>
+  {/if}
+</section>
+
+<section>
   <h3>{t('settings.fix')}</h3>
   <p class="muted">{t('settings.fixHelp')}</p>
   {#if store.lastEvent}
@@ -112,79 +168,56 @@
 </section>
 
 <section>
-  <h3>{t('settings.deeds')}</h3>
-  <p class="muted">{t('settings.deedsHelp')}</p>
-  {#each store.game.deeds as deed, k (k)}
-    <details
-      style:--g="var(--g-{groupOf(k)})"
-      ontoggle={(e) => toggleDeed(k, e.currentTarget.open)}
-    >
-      <summary>
-        <span class="name">{propertyName(k)}</span>
-        <span class="price">{money(deed.price)}</span>
-      </summary>
-      {#if openDeeds.has(k)}
-        <div class="fields">
-          <label>
-            <span>{t('settings.price')}</span>
-            <input
-              type="number"
-              inputmode="numeric"
-              min="1"
-              max={MAX_DEED_VALUE}
-              name="deed-{k}-price"
-              value={deed.price}
-              onchange={(e) => edit(k, 0, e.currentTarget)}
-            >
-          </label>
-          {#each deed.rents as rent, r (r)}
+  <!-- Closed by default: editing printed prices and rents is rare. -->
+  <details class="editor">
+    <summary><h3>{t('settings.deeds')}</h3></summary>
+    <p class="muted">{t('settings.deedsHelp')}</p>
+    {#each store.game.deeds as deed, k (k)}
+      <details
+        class="deed"
+        style:--g="var(--g-{groupOf(k)})"
+        ontoggle={(e) => toggleDeed(k, e.currentTarget.open)}
+      >
+        <summary>
+          <span class="name">{propertyName(k)}</span>
+          <span class="price">{money(deed.price)}</span>
+        </summary>
+        {#if openDeeds.has(k)}
+          <div class="fields">
             <label>
-              <span>{t('settings.rentLevel', { level: r + 1 })}</span>
+              <span>{t('settings.price')}</span>
               <input
                 type="number"
                 inputmode="numeric"
                 min="1"
                 max={MAX_DEED_VALUE}
-                name="deed-{k}-rent-{r + 1}"
-                value={rent}
-                onchange={(e) => edit(k, r + 1, e.currentTarget)}
+                name="deed-{k}-price"
+                value={deed.price}
+                onchange={(e) => edit(k, 0, e.currentTarget)}
               >
             </label>
-          {/each}
-        </div>
-      {/if}
-    </details>
-  {/each}
-  <button type="button" class="btn ghost" onclick={() => store.resetDeeds()}>
-    {t('settings.deedsReset')}
-  </button>
-</section>
-
-<section class="danger">
-  <h3>{t('settings.reset')}</h3>
-  <p class="muted">{t('settings.resetHelp')}</p>
-  {#if confirmReset}
-    <p><b>{t('settings.resetAsk')}</b></p>
-    <div class="line">
-      <button
-        type="button"
-        class="btn red"
-        onclick={() => {
-          store.reset()
-          confirmReset = false
-        }}
-      >
-        {t('settings.resetYes')}
-      </button>
-      <button type="button" class="btn ghost" onclick={() => (confirmReset = false)}>
-        {t('settings.resetNo')}
-      </button>
-    </div>
-  {:else}
-    <button type="button" class="btn red" onclick={() => (confirmReset = true)}>
-      {t('settings.reset')}
+            {#each deed.rents as rent, r (r)}
+              <label>
+                <span>{t('settings.rentLevel', { level: r + 1 })}</span>
+                <input
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max={MAX_DEED_VALUE}
+                  name="deed-{k}-rent-{r + 1}"
+                  value={rent}
+                  onchange={(e) => edit(k, r + 1, e.currentTarget)}
+                >
+              </label>
+            {/each}
+          </div>
+        {/if}
+      </details>
+    {/each}
+    <button type="button" class="btn ghost" onclick={() => store.resetDeeds()}>
+      {t('settings.deedsReset')}
     </button>
-  {/if}
+  </details>
 </section>
 
 <p class="about"><a href={t('settings.aboutHref')}>{t('settings.about')}</a></p>
@@ -301,16 +334,29 @@
     color: var(--paper);
   }
 
+  .money-input {
+    width: 8rem;
+    text-align: right;
+  }
+
   .hint {
     margin: 0.4rem 0 0;
   }
 
-  details {
+  .editor > summary {
+    cursor: pointer;
+  }
+
+  .editor > summary h3 {
+    display: inline;
+  }
+
+  .deed {
     border-left: 6px solid var(--g);
     border-bottom: 1px solid var(--paper-3);
   }
 
-  summary {
+  .deed summary {
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
@@ -340,7 +386,7 @@
     font-weight: 700;
   }
 
-  .danger {
+  section:last-of-type {
     border-bottom: 0;
   }
 

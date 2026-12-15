@@ -128,7 +128,6 @@ export const es = {
   'refusal.auctionInProgress': 'Hay una subasta en curso',
   'refusal.gameNotOver': 'La partida no ha terminado',
   'refusal.unknownCard': 'Tarjeta desconocida',
-  'refusal.nobodyInJail': 'Nadie está en la cárcel',
   'refusal.nothingPending': 'La terminal no espera ninguna tarjeta',
 
   // Receipt titles
@@ -224,8 +223,9 @@ export const es = {
   'prompt.price': 'Precio',
   'prompt.go': 'Salida',
   'prompt.goDetail': 'Tarjeta bancaria de quien pasó por la salida.',
-  'prompt.jail': 'Salir de la cárcel',
-  'prompt.jailDetail': 'Tarjeta bancaria del jugador preso.',
+  'prompt.jail': 'Cárcel',
+  'prompt.jailDetail':
+    'Tarjeta bancaria: si el jugador está libre, entra; si está preso, paga M100 y sale.',
   'prompt.jailThirdTry': '{player} falló 3 veces: muestre su tarjeta bancaria para pagar.',
   'prompt.location': 'Ubicación',
   'prompt.locationDetail': 'Tarjeta bancaria de quien paga (necesita M100).',
@@ -322,6 +322,7 @@ export const es = {
   'lcd.empty': '— — —',
   'lcd.join': '{player}: unir o quitar',
   'lcd.row': '{player}: {amount}',
+  'lcd.rowJail': '{player}: {amount}, en la cárcel',
   'lcd.rowDetail': 'Ver jugadores',
   'lcd.actions': 'Acciones',
   'lcd.actionsHint': 'elija y ✓',
@@ -337,7 +338,8 @@ export const es = {
   'panel.keys': 'Teclas',
   'panel.lastCard': 'Última propiedad',
   'panel.keyOk': 'Listo. En subasta: +20. Responde a Deshacer.',
-  'panel.keyMenu': 'Menú Salida, Cárcel, Ubicación, Subasta y Deshacer. En subasta: +100.',
+  'panel.keyMenu':
+    'Menú Salida, Cárcel (entrar o salir), Ubicación, Subasta y Deshacer. En subasta: +100.',
   'panel.keyCancel': 'Cierra. Con una propiedad libre: subasta.',
   'card.rentLevel': 'Nivel de renta',
   'card.rent': 'Renta',
@@ -358,6 +360,9 @@ export const es = {
   'settings.on': 'Activado',
   'settings.off': 'Desactivado',
   'settings.language': 'Idioma',
+  'settings.startMoney': 'Dinero inicial',
+  'settings.startMoneyHelp':
+    'Lo que recibe cada jugador al empezar una partida. Se aplica a la próxima partida. Por defecto: {amount}.',
   'settings.languageAuto': 'Sigue el idioma del teléfono hasta que elija uno.',
   'settings.deeds': 'Editor de títulos',
   'settings.deedsHelp': 'Precio y los cinco alquileres de cada propiedad, como en sus tarjetas.',

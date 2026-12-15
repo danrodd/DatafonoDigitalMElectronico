@@ -134,6 +134,14 @@ describe('sound', () => {
     expect(store.game.phase).toBe('play')
     expect(seen).toBe(store.game)
   })
+
+  it('starts the game with the start money chosen in Settings', async () => {
+    const store = await loadStore(createGame(), 'es-CO', { ...DEFAULT_SETTINGS, startMoney: 2000 })
+    store.scan('B1')
+    store.scan('B2')
+    store.startGame()
+    expect(store.game.players.map((p) => p.cash)).toEqual([2000, 2000, 0, 0])
+  })
 })
 
 describe('reset', () => {
@@ -231,9 +239,9 @@ describe('hardware keys', () => {
   it('refuses a blocked option without closing the menu', async () => {
     const store = await loadStore(playing(2))
     store.hard('menu')
-    store.pickMenu('jail')
+    store.pickMenu('auction')
     store.hard('ok')
-    expect(store.toast).toBe(t('refusal.nobodyInJail'))
+    expect(store.toast).toBe(t('refusal.noFreeProperty'))
     expect(store.menu).toBe(true)
   })
 

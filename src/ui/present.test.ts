@@ -53,7 +53,6 @@ const REASONS: BlockReason[] = [
   'auctionInProgress',
   'gameNotOver',
   'unknownCard',
-  'nobodyInJail',
   'nothingPending',
 ] satisfies (RefusalReason | BlockReason)[]
 

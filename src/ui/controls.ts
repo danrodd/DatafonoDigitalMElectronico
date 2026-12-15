@@ -1,7 +1,7 @@
 // Which terminal keys apply right now, and the auction countdown.
 // The engine still validates every action; these only light keys up and explain the dark ones.
 import { AUCTION_TICKS } from '../domain/constants'
-import { activePlayers, canUndo, type GameState, type RefusalReason } from '../domain/state'
+import { canUndo, type GameState, type RefusalReason } from '../domain/state'
 import type { Key } from '../domain/terminal'
 
 export type KeyId = Key | 'undo'
@@ -17,7 +17,7 @@ export const KEYS: readonly KeyId[] = [
 ]
 
 /** Engine refusals plus the reasons only the UI knows. */
-export type BlockReason = RefusalReason | 'nobodyInJail' | 'nothingPending'
+export type BlockReason = RefusalReason | 'nothingPending'
 
 /** Shared guard of keys and Jail tile buttons: play phase without an open debt. */
 export function jailTileBlock(s: GameState): BlockReason | null {
@@ -36,8 +36,6 @@ export function keyBlock(s: GameState, key: KeyId): BlockReason | null {
   if (pending.kind === 'auction') return 'auctionInProgress'
   if (pending.kind === 'auctionWon' && key !== 'exit') return 'auctionInProgress'
   switch (key) {
-    case 'jail':
-      return activePlayers(s).some((p) => s.players[p].inJail) ? null : 'nobodyInJail'
     case 'auction': {
       const free =
         (pending.kind === 'property' || pending.kind === 'moveProperty') &&

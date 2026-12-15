@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { START_MONEY } from '../domain/constants'
 import { createGame } from '../domain/state'
 import { playing } from '../domain/testing'
-import { DEFAULT_SETTINGS, restore, serialize } from './persist'
+import { DEFAULT_SETTINGS, restore, START_MONEY_MAX, serialize } from './persist'
 
 describe('persistence', () => {
   it('round-trips the game, code fixes and settings', () => {
@@ -51,6 +52,16 @@ describe('persistence', () => {
     expect(restore(JSON.stringify(raw)).fixes).toEqual({})
     raw.fixes = { hello: 'E2' }
     expect(restore(JSON.stringify(raw)).fixes).toEqual({})
+  })
+
+  it('keeps a valid start money and falls back to the default for missing or invalid values', () => {
+    const raw = JSON.parse(serialize({ game: createGame(), fixes: {}, settings: DEFAULT_SETTINGS }))
+    raw.settings = { ...raw.settings, startMoney: 2500 }
+    expect(restore(JSON.stringify(raw)).settings.startMoney).toBe(2500)
+    for (const bad of [undefined, 0, -100, 12.5, '2000', START_MONEY_MAX + 1]) {
+      raw.settings.startMoney = bad
+      expect(restore(JSON.stringify(raw)).settings.startMoney).toBe(START_MONEY)
+    }
   })
 
   it('keeps a chosen language and reads saves without one as "follow the phone"', () => {

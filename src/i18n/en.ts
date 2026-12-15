@@ -133,7 +133,6 @@ export const en: Messages = {
   'refusal.auctionInProgress': 'An auction is in progress',
   'refusal.gameNotOver': 'The game is not over',
   'refusal.unknownCard': 'Unknown card',
-  'refusal.nobodyInJail': 'Nobody is in Jail',
   'refusal.nothingPending': 'The terminal is not waiting for a card',
 
   // Receipt titles
@@ -230,8 +229,8 @@ export const en: Messages = {
   'prompt.price': 'Price',
   'prompt.go': 'GO',
   'prompt.goDetail': 'Bank card of the player who passed GO.',
-  'prompt.jail': 'Get out of Jail',
-  'prompt.jailDetail': 'Bank card of the jailed player.',
+  'prompt.jail': 'Jail',
+  'prompt.jailDetail': 'Bank card: a free player goes in; a jailed player pays M100 and leaves.',
   'prompt.jailThirdTry': '{player} missed 3 times: show their bank card to pay.',
   'prompt.location': 'Location',
   'prompt.locationDetail': 'Bank card of the player paying (needs M100).',
@@ -328,6 +327,7 @@ export const en: Messages = {
   'lcd.empty': '— — —',
   'lcd.join': '{player}: join or remove',
   'lcd.row': '{player}: {amount}',
+  'lcd.rowJail': '{player}: {amount}, in Jail',
   'lcd.rowDetail': 'View players',
   'lcd.actions': 'Actions',
   'lcd.actionsHint': 'pick and ✓',
@@ -343,7 +343,8 @@ export const en: Messages = {
   'panel.keys': 'Keys',
   'panel.lastCard': 'Last property',
   'panel.keyOk': 'Done. In an auction: +20. Answers Undo.',
-  'panel.keyMenu': 'Menu with GO, Jail, Location, Auction and Undo. In an auction: +100.',
+  'panel.keyMenu':
+    'Menu with GO, Jail (in or out), Location, Auction and Undo. In an auction: +100.',
   'panel.keyCancel': 'Closes. With an unowned property: auction.',
   'card.rentLevel': 'Rent level',
   'card.rent': 'Rent',
@@ -364,6 +365,9 @@ export const en: Messages = {
   'settings.on': 'On',
   'settings.off': 'Off',
   'settings.language': 'Language',
+  'settings.startMoney': 'Starting money',
+  'settings.startMoneyHelp':
+    'What each player gets when a game starts. Applies to the next game. Default: {amount}.',
   'settings.languageAuto': 'Follows the phone language until you pick one.',
   'settings.deeds': 'Deed editor',
   'settings.deedsHelp': 'Price and the five rents of each property, as printed on your cards.',

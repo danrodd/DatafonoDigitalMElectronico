@@ -35,6 +35,14 @@ describe('parity: join/leave by Bank card, ≥ 2 players, M1,500 start', () => {
     expect(started.players.map((p) => p.cash)).toEqual([START_MONEY, 0, START_MONEY, 0])
   })
 
+  it('gives a custom start money when one is chosen', () => {
+    let state = scanCard(createGame(), 'B1').state
+    state = scanCard(state, 'B2').state
+    const result = startGame(state, 2000)
+    expect(result.state.players.map((p) => p.cash)).toEqual([2000, 2000, 0, 0])
+    expect(result.events).toEqual([{ type: 'gameStarted', startMoney: 2000 }])
+  })
+
   it('refuses deeds, events and keys before the game starts', () => {
     const state = createGame()
     expect(scanCard(state, 'P1').events[0]).toEqual({ type: 'refused', reason: 'gameNotStarted' })

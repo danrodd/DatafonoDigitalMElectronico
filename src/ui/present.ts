@@ -612,13 +612,12 @@ export function prompt(s: GameState): Prompt {
     case 'go':
       return ask(t('prompt.go'), t('prompt.goDetail'), { amount: `+${money(GO_AMOUNT)}` })
     case 'jailExit':
-      return ask(
-        t('prompt.jail'),
-        p.player === null
-          ? t('prompt.jailDetail')
-          : t('prompt.jailThirdTry', { player: playerName(p.player) }),
-        { amount: money(-JAIL_EXIT_FEE) },
-      )
+      // The Jail key may send a player in (free) or out (paid): show the fee only when it is due.
+      return p.player === null
+        ? ask(t('prompt.jail'), t('prompt.jailDetail'))
+        : ask(t('prompt.jail'), t('prompt.jailThirdTry', { player: playerName(p.player) }), {
+            amount: money(-JAIL_EXIT_FEE),
+          })
     case 'location':
       return ask(t('prompt.location'), t('prompt.locationDetail'), { amount: money(-LOCATION_FEE) })
     case 'moveDeed':

@@ -35,8 +35,8 @@ describe('keyBlock', () => {
     expect(keyBlock(playing(2), 'location')).toBeNull()
   })
 
-  it('enables the Jail key only when someone is in Jail', () => {
-    expect(keyBlock(playing(2), 'jail')).toBe('nobodyInJail')
+  it('enables the Jail key whether or not someone is in Jail: it sends players in or out', () => {
+    expect(keyBlock(playing(2), 'jail')).toBeNull()
     expect(keyBlock(sendToJail(playing(2), 1).state, 'jail')).toBeNull()
   })
 
@@ -183,7 +183,9 @@ describe('hardKeyBlock', () => {
 
   it('dims confirm in the menu when the picked option is blocked or missing', () => {
     expect(hardKeyBlock(playing(2), 'ok', { ...UI, menu: true, pick: null })).toBe('nothingPending')
-    expect(hardKeyBlock(playing(2), 'ok', { ...UI, menu: true, pick: 'jail' })).toBe('nobodyInJail')
+    expect(hardKeyBlock(playing(2), 'ok', { ...UI, menu: true, pick: 'auction' })).toBe(
+      'noFreeProperty',
+    )
     expect(hardKeyBlock(playing(2), 'ok', { ...UI, menu: true, pick: 'go' })).toBeNull()
   })
 })

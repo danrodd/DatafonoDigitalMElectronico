@@ -45,7 +45,10 @@ export type Pending =
   /** A deed was shown: Bank card buys / pays rent / raises level; or start an auction. */
   | { kind: 'property'; property: PropertyIndex }
   | { kind: 'go' }
-  /** Waiting for the Bank card of a jailed player (player set after the 3rd failed try). */
+  /**
+   * Jail key: the next Bank card sends a free player to Jail or makes a jailed one pay the exit
+   * fee. After a 3rd failed try `player` is set and only that player may pay.
+   */
   | { kind: 'jailExit'; player: PlayerIndex | null }
   /** Location key: waiting for the Bank card that pays the fee. */
   | { kind: 'location' }

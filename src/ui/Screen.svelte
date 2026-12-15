@@ -3,8 +3,8 @@
   // then the pending state: balance rows (setup / idle), a deed card, the auction or the
   // generic "focus" layout (kicker, name, big amount, hint).
   import type { CardId } from '../domain/cards'
-  import { AUCTION_TICKS, GO_AMOUNT, JAIL_EXIT_FEE, LOCATION_FEE } from '../domain/constants'
-  import { ownedBy, rentOf, wealthOf } from '../domain/state'
+  import { AUCTION_TICKS, GO_AMOUNT, LOCATION_FEE } from '../domain/constants'
+  import { ownedBy, type PlayerIndex, rentOf, wealthOf } from '../domain/state'
   import { t } from '../i18n'
   import Card from './Card.svelte'
   import { type KeyId, keyBlock, MENU_KEYS } from './controls'
@@ -26,7 +26,6 @@
   // Derived, not const: digits() reads the locale's thousands separator, so it follows a switch.
   const menuAmount: Partial<Record<KeyId, string>> = $derived({
     go: digits(GO_AMOUNT, true),
-    jail: digits(-JAIL_EXIT_FEE),
     location: digits(-LOCATION_FEE),
     auction: '⇄',
     undo: '↶',
@@ -37,6 +36,19 @@
   /** Big amount of a prompt without the currency letter: "M160" -> "160". */
   const bare = (amount: string) => amount.replace('M', '')
 </script>
+
+<!-- A jailed player's token sits behind bars, so everyone at the table sees who is in Jail. -->
+{#snippet token(player: PlayerIndex, size: number)}
+  <span class="tok">
+    <Token {player} {size} />
+    {#if game.phase === 'play' && game.players[player].inJail}
+      <svg class="bars" viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="2" y="2" width="36" height="36" rx="4" vector-effect="non-scaling-stroke" />
+        <path d="M11 2v36M20 2v36M29 2v36M2 20h36" vector-effect="non-scaling-stroke" />
+      </svg>
+    {/if}
+  </span>
+{/snippet}
 
 {#snippet bar(left: string, right: string)}
   <p class="bar"><span class="on">{left}</span><span>{right}</span></p>
@@ -68,7 +80,6 @@
           type="button"
           class="opt"
           class:sel={store.pick === key}
-          class:wide={key === 'undo'}
           aria-pressed={store.pick === key}
           aria-disabled={blocked}
           onclick={() => store.pickMenu(key)}
@@ -151,7 +162,7 @@
             class:enter={r.stagger > 0}
             style:animation-delay="{r.stagger * i}ms"
           >
-            <Token player={p} size={40} />
+            {@render token(p, 40)}
             <span class="num">
               {#if delta !== 0}
                 <span class="delta pop" style:animation-delay="{at}ms">{digits(delta, true)}</span>
@@ -192,11 +203,14 @@
           aria-label={setup
             ? t('lcd.join', { player: playerName(i) })
             : p.joined
-              ? t('lcd.row', { player: playerName(i), amount: money(p.cash) })
+              ? t(p.inJail ? 'lcd.rowJail' : 'lcd.row', {
+                  player: playerName(i),
+                  amount: money(p.cash),
+                })
               : playerName(i)}
           onclick={() => (setup ? store.scan(`B${i + 1}` as CardId) : onPlayers())}
         >
-          <Token player={i} size={52} />
+          {@render token(i, 52)}
           <span class="num">
             {#if delta !== 0}
               <span class="delta">{digits(delta, true)}</span>
@@ -393,9 +407,27 @@
     color: var(--lcd-ink);
   }
 
-  .r :global(svg) {
+  .r :global(svg:not(.bars)) {
     width: min(52px, 13cqh);
     height: auto;
+  }
+
+  .tok {
+    position: relative;
+    display: inline-flex;
+    justify-self: start;
+    width: fit-content;
+  }
+
+  .bars {
+    position: absolute;
+    inset: -4px;
+    width: calc(100% + 8px);
+    height: calc(100% + 8px);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
   }
 
   .r .num {
@@ -567,7 +599,8 @@
     display: grid;
     flex: 1;
     grid-template-columns: 1fr 1fr;
-    grid-auto-rows: 1fr;
+    /* Up to six options in three rows; minmax(0) keeps rows from growing past the LCD. */
+    grid-auto-rows: minmax(0, 1fr);
     gap: 8px;
     min-height: 0;
     margin-top: 10px;
@@ -580,12 +613,6 @@
     padding: 8px 12px;
     border: 1.5px solid rgb(32 37 29 / 30%);
     border-radius: 12px;
-  }
-
-  .opt.wide {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: center;
   }
 
   .opt b {

@@ -2,21 +2,37 @@
 // Anything unreadable or from another version starts fresh instead of crashing the app.
 import type { Facing } from '../camera/camera'
 import { ALL_CARDS, type CardId, type CodeFixes, DEEDS, EVENTS } from '../domain/cards'
-import { PLAYER_COUNT } from '../domain/constants'
+import { PLAYER_COUNT, START_MONEY } from '../domain/constants'
 import { createGame, type GameState } from '../domain/state'
 import { isLocale, type Locale } from '../i18n/locale'
 
 export const STORAGE_KEY = 'monopoly-terminal'
 const VERSION = 1
 
-/** `language: null` follows the phone language; saves from before it existed read as null. */
-export type Settings = { sound: boolean; camera: boolean; facing: Facing; language: Locale | null }
+/** Largest start money accepted in Settings. */
+export const START_MONEY_MAX = 99_999
+
+/**
+ * `language: null` follows the phone language; `startMoney` is what each player gets when a game
+ * starts. Saves from before either existed read as the default.
+ */
+export type Settings = {
+  sound: boolean
+  camera: boolean
+  facing: Facing
+  language: Locale | null
+  startMoney: number
+}
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   camera: false,
   facing: 'environment',
   language: null,
+  startMoney: START_MONEY,
 }
+
+export const isStartMoney = (x: unknown): x is number =>
+  Number.isInteger(x) && (x as number) > 0 && (x as number) <= START_MONEY_MAX
 
 export type Saved = { game: GameState; fixes: CodeFixes; settings: Settings }
 
@@ -154,5 +170,6 @@ function readSettings(s: unknown): Settings {
     camera: isBool(o.camera) ? o.camera : DEFAULT_SETTINGS.camera,
     facing: o.facing === 'user' || o.facing === 'environment' ? o.facing : DEFAULT_SETTINGS.facing,
     language: isLocale(o.language) ? o.language : DEFAULT_SETTINGS.language,
+    startMoney: isStartMoney(o.startMoney) ? o.startMoney : DEFAULT_SETTINGS.startMoney,
   }
 }

@@ -262,7 +262,7 @@ class Store {
   }
 
   startGame(): void {
-    this.#apply(terminal.startGame(this.game))
+    this.#apply(terminal.startGame(this.game, this.settings.startMoney))
   }
 
   newGameSamePlayers(): void {

@@ -31,19 +31,20 @@ import {
 
 export type Key = 'go' | 'jail' | 'location' | 'auction' | 'bid20' | 'bid100' | 'exit'
 
-export function startGame(state: GameState): Result {
+/** Gives each joined player `startMoney` (M1,500 unless chosen in Settings). */
+export function startGame(state: GameState, startMoney: number = START_MONEY): Result {
   return transact(state, (tx) => {
     const { s } = tx
     if (s.phase !== 'setup') return 'alreadyStarted'
     if (s.players.filter((p) => p.joined).length < MIN_PLAYERS) return 'notEnoughPlayers'
     for (const p of s.players) {
       if (p.joined) {
-        p.cash = START_MONEY
+        p.cash = startMoney
         p.jailTries = 0
       }
     }
     s.phase = 'play'
-    record(tx, { type: 'gameStarted', startMoney: START_MONEY })
+    record(tx, { type: 'gameStarted', startMoney })
   })
 }
 
@@ -177,6 +178,10 @@ function scanBank(state: GameState, player: PlayerIndex): Result {
         return passGo(tx, player)
       case 'jailExit':
         if (pending.player !== null && pending.player !== player) return 'waitingForOtherPlayer'
+        if (pending.player === null && !p.inJail) {
+          s.pending = { kind: 'idle' }
+          return jail(tx, player)
+        }
         return exitJail(tx, player)
       case 'location':
         return payLocation(tx, player)
@@ -261,11 +266,16 @@ export function sendToJail(state: GameState, player: PlayerIndex): Result {
   return transact(state, (tx) => {
     const refusal = jailTileRefusal(tx.s, player)
     if (refusal) return refusal
-    const p = tx.s.players[player]
-    p.inJail = true
-    p.jailTries = 0
-    record(tx, { type: 'sentToJail', player, event: null })
+    jail(tx, player)
   })
+}
+
+/** Puts a player in Jail with no failed tries (Go to Jail square or the Jail tile button). */
+function jail(tx: Tx, player: PlayerIndex): undefined {
+  const p = tx.s.players[player]
+  p.inJail = true
+  p.jailTries = 0
+  record(tx, { type: 'sentToJail', player, event: null })
 }
 
 /** A failed doubles roll. At the 3rd try the terminal asks that player to pay the exit fee. */

@@ -27,9 +27,19 @@ describe('parity: GO, Jail exit, Location flows', () => {
     })
   })
 
-  it('Jail key refuses a player who is not in Jail', () => {
-    const result = scanCard(pressKey(playing(2), 'jail').state, 'B1')
-    expect(result.events).toEqual([{ type: 'refused', reason: 'notInJail' }])
+  it('Jail key then Bank card of a free player sends them to Jail, without paying', () => {
+    const start = pressKey(playing(2), 'jail').state
+    start.players[1].jailTries = 2
+    const { state, events } = scanCard(start, 'B2')
+    expect(state.players[1]).toMatchObject({ inJail: true, jailTries: 0, cash: START_MONEY })
+    expect(events).toEqual([{ type: 'sentToJail', player: 1, event: null }])
+    expect(state.pending).toEqual({ kind: 'idle' })
+  })
+
+  it('the same Jail key later lets that player pay the exit fee', () => {
+    const jailed = scanCard(pressKey(playing(2), 'jail').state, 'B1').state
+    const paid = scanCard(pressKey(jailed, 'jail').state, 'B1')
+    expect(paid.state.players[0]).toMatchObject({ inJail: false, cash: START_MONEY - 100 })
   })
 
   it('Jail exit goes through the payment queue and can create debt', () => {
